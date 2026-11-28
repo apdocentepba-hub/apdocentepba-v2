@@ -167,7 +167,7 @@ jobs:
           // Read the immediately preceding deployment to identify a real rollback
           // target. Never infer rollback from the historical baseline document.
           const historyResponse = await read(
-            apiBase + root + 'scripts/' + encodeURIComponent(worker) + '/deployments?per_page=10',
+            base + root + 'scripts/' + encodeURIComponent(worker) + '/deployments?per_page=10',
             {Authorization: 'Bearer ' + token}
           );
           const history = Array.isArray(historyResponse?.deployments)
@@ -193,7 +193,7 @@ jobs:
               previousTraffic[0].version_id) {
             const previousVersionId = String(previousTraffic[0].version_id);
             const previousDetails = await read(
-              apiBase + root + 'workers/' + encodeURIComponent(worker) +
+              base + root + 'workers/' + encodeURIComponent(worker) +
               '/versions/' + encodeURIComponent(previousVersionId) + '?include=modules',
               {Authorization: 'Bearer ' + token}
             );
