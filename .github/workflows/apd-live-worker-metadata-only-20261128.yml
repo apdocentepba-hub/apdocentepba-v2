@@ -1,0 +1,166 @@
+name: APD active Worker metadata audit (read-only, no source export)
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/apd-live-worker-metadata-only-20261128.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apd-live-worker-metadata-only
+  cancel-in-progress: false
+
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      WORKER_NAME: ancient-wildflower-cd37
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CONFIGURED_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read the exact active deployment and sanitized configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import crypto from 'node:crypto';
+
+          const token = String(process.env.CLOUDFLARE_API_TOKEN || '');
+          if (!token) throw new Error('EXISTING_CLOUDFLARE_TOKEN_NOT_AVAILABLE_IN_GITHUB_SECRETS');
+
+          const worker = process.env.WORKER_NAME;
+          const base = 'https://api.cloudflare.com/client/v4';
+          async function read(path) {
+            const response = await fetch(base + path, {
+              method: 'GET',
+              headers: { Authorization: 'Bearer ' + token },
+              redirect: 'error',
+              signal: AbortSignal.timeout(20000)
+            });
+            let payload;
+            try { payload = await response.json(); }
+            catch { throw new Error('CLOUDFLARE_INVALID_JSON_' + response.status); }
+            if (!response.ok || payload?.success !== true) {
+              throw new Error('CLOUDFLARE_READ_FAILED_' + response.status);
+            }
+            return payload.result;
+          }
+          const accounts = await read('/accounts?per_page=50');
+          const configured = String(process.env.CONFIGURED_ACCOUNT_ID || '').trim();
+          const account = configured || (Array.isArray(accounts) && accounts.length === 1 ? accounts[0].id : '');
+          if (!account || !Array.isArray(accounts) || !accounts.some(a => a.id === account)) {
+            throw new Error('CLOUDFLARE_ACCOUNT_AMBIGUOUS_OR_UNAVAILABLE');
+          }
+
+          const root = '/accounts/' + encodeURIComponent(account) + '/workers/';
+          const deployments = await read(root + 'scripts/' + encodeURIComponent(worker) + '/deployments');
+          const deployed = deployments?.deployments?.[0];
+          const traffic = (deployed?.versions || []).filter(v => Number(v.percentage) > 0);
+          if (traffic.length !== 1 || Number(traffic[0].percentage) !== 100 || !traffic[0].version_id) {
+            throw new Error('PRODUCTION_TRAFFIC_NOT_SINGLE_100_PERCENT_VERSION');
+          }
+          const activeVersion = String(traffic[0].version_id);
+          const version = await read(
+            root + 'workers/' + encodeURIComponent(worker) + '/versions/' +
+            encodeURIComponent(activeVersion) + '?include=modules'
+          );
+          if (version?.id !== activeVersion) throw new Error('ACTIVE_VERSION_ID_MISMATCH');
+
+          const modules = Array.isArray(version.modules) ? version.modules : [];
+          const main = modules.find(m => m.name === version.main_module);
+          if (!main || typeof main.content_base64 !== 'string') {
+            throw new Error('ACTIVE_MAIN_MODULE_CONTENT_UNAVAILABLE');
+          }
+          const mainBytes = Buffer.from(main.content_base64, 'base64');
+          const mainSha = crypto.createHash('sha256').update(mainBytes).digest('hex');
+
+          const expectedBindings = [
+            ['APD_EXPIRY_NOTICES_ENABLED','plain_text'],
+            ['BREVO_API_KEY','secret_text'],
+            ['BREVO_FROM_EMAIL','plain_text'],
+            ['BREVO_FROM_NAME','plain_text'],
+            ['EMAIL_DIGEST_BATCH_USERS_PER_RUN','plain_text'],
+            ['EMAIL_SWEEP_STATE','kv_namespace'],
+            ['GOOGLE_CLIENT_ID','plain_text'],
+            ['MERCADOPAGO_ACCESS_TOKEN','secret_text'],
+            ['MERCADOPAGO_CURRENCY_ID','plain_text'],
+            ['MERCADOPAGO_FAILURE_URL','plain_text'],
+            ['MERCADOPAGO_PENDING_URL','plain_text'],
+            ['MERCADOPAGO_STATEMENT_DESCRIPTOR','plain_text'],
+            ['MERCADOPAGO_SUCCESS_URL','plain_text'],
+            ['MERCADOPAGO_WEBHOOK_SECRET','secret_text'],
+            ['MERCADOPAGO_WEBHOOK_URL','plain_text'],
+            ['SUPABASE_SERVICE_ROLE_KEY','secret_text'],
+            ['SUPABASE_URL','plain_text'],
+            ['TELEGRAM_BOT_TOKEN','plain_text'],
+            ['TELEGRAM_BOT_USERNAME','plain_text'],
+            ['TELEGRAM_WEBHOOK_SECRET','plain_text'],
+            ['TELEGRAM_WEBHOOK_URL','plain_text'],
+            ['WHATSAPP_ACCESS_TOKEN','secret_text'],
+            ['WHATSAPP_BOT_NUMBER','plain_text'],
+            ['WHATSAPP_GRAPH_VERSION','plain_text'],
+            ['WHATSAPP_PHONE_NUMBER_ID','plain_text'],
+            ['WHATSAPP_TEMPLATE_ALERTA','plain_text'],
+            ['WHATSAPP_TEMPLATE_LANG','plain_text'],
+            ['WHATSAPP_VERIFY_TOKEN','plain_text'],
+            ['WORKER_URL','plain_text']
+          ];
+          const actualBindings = Array.isArray(version.bindings) ? version.bindings : [];
+          const actualMap = new Map(actualBindings.map(b => [String(b.name) + ':' + String(b.type), b]));
+          const expectedKeys = new Set(expectedBindings.map(([name,type]) => name + ':' + type));
+          const actualKeys = new Set(actualBindings.map(b => String(b.name) + ':' + String(b.type)));
+          const missing = [...expectedKeys].filter(k => !actualKeys.has(k)).sort();
+          const added = [...actualKeys].filter(k => !expectedKeys.has(k)).sort();
+          const kv = actualMap.get('EMAIL_SWEEP_STATE:kv_namespace');
+          const expectedKvId = '1f2f957e8fb44b76a09a53d63979633c';
+          const actualKvId = String(kv?.namespace_id || kv?.id || '');
+          const kvMatchesRepositoryManifest = Boolean(actualKvId) && actualKvId === expectedKvId;
+
+          const schedulesRaw = await read(
+            root + 'scripts/' + encodeURIComponent(worker) + '/schedules'
+          );
+          const schedules = Array.isArray(schedulesRaw)
+            ? schedulesRaw
+            : (Array.isArray(schedulesRaw?.schedules) ? schedulesRaw.schedules :
+               Array.isArray(schedulesRaw?.crons) ? schedulesRaw.crons : []);
+          const cronValues = schedules.map(x => typeof x === 'string' ? x : String(x?.cron || '')).sort();
+          const expectedCrons = ['0 01 * * *','0 17 * * *','0 21 * * *','1-59/2 * * * *'].sort();
+          const cronsMatch = JSON.stringify(cronValues) === JSON.stringify(expectedCrons);
+
+          const recoveredVersion = '8dd0369a-b6bc-4924-952c-d82ceeb05af1';
+          const recoveredSourceSha = 'a8591683e867542d504c2e91243b036b3b0c886f9bb361fc23c1dd79ebf22c85';
+          const currentSourceMatchesRecovered = modules.length === 1 &&
+            version.main_module === main.name && mainSha === recoveredSourceSha;
+
+          const report = {
+            worker,
+            active_version: activeVersion,
+            active_traffic_percent: 100,
+            recovered_snapshot_version_matches_active: activeVersion === recoveredVersion,
+            recovered_snapshot_source_sha256_matches_active: currentSourceMatchesRecovered,
+            active_main_module: String(version.main_module || ''),
+            active_module_count: modules.length,
+            active_main_module_bytes: mainBytes.length,
+            active_main_module_sha256: mainSha,
+            active_bindings_count: actualBindings.length,
+            active_secret_binding_count: actualBindings.filter(b => b.type === 'secret_text').length,
+            recovered_29_binding_shape_matches: missing.length === 0 && added.length === 0,
+            missing_binding_names_and_types: missing,
+            extra_binding_names_and_types: added,
+            email_sweep_state_matches_repository_manifest: kvMatchesRepositoryManifest,
+            active_cron_count: cronValues.length,
+            approved_crons_match: cronsMatch,
+            cron_values: cronValues,
+            secret_values_printed: false,
+            worker_source_saved_or_uploaded_as_artifact: false,
+            cloudflare_writes: 0
+          };
+          console.log('APD_LIVE_WORKER_METADATA_AUDIT ' + JSON.stringify(report));
+          NODE
