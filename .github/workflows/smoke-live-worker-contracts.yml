@@ -169,8 +169,8 @@ jobs:
           // The account-home release used a new Wrangler bundle entrypoint.
           // Accept ONLY the exact approved version with that known module.
           if (r.main_module !== 'worker_hotfix.js') {
-            if (process.env.ACTIVE_VERSION !== '8d0d65d9-a338-45d2-b7e9-68879f35b6d8' ||
-                r.main_module !== 'worker-cors-candidate.js') {
+            if (process.env.ACTIVE_VERSION !== '8dd0369a-b6bc-4924-952c-d82ceeb05af1' ||
+                r.main_module !== 'worker-diary-candidate.js') {
               throw new Error('Unapproved active Worker entrypoint/version combination');
             }
           }
@@ -228,10 +228,10 @@ jobs:
         run: |
           set -euo pipefail
           ROOT=tmp/live-worker-contract-smoke
-          if [ "$ACTIVE_VERSION" = "8d0d65d9-a338-45d2-b7e9-68879f35b6d8" ]; then
-            # The immutable, actively running release has a different module name
-            # from the older canonical source. Verify its independently pinned
-            # full SHA-256 and every binding. No fallback to a stale source.
+          if [ "$ACTIVE_VERSION" = "8dd0369a-b6bc-4924-952c-d82ceeb05af1" ]; then
+            # The recovered 28 Nov live release has an independent full-byte
+            # attestation; verify identity, module hash and every binding.
+            # Never fall back to the outdated canonical source for this version.
             node scripts/verify-apd-approved-worker-20261112.mjs "$ROOT" "$PRODUCTION_CANONICAL_DIR"
           else
             node scripts/test-live-source-equivalence.mjs "$ROOT" "$PRODUCTION_CANONICAL_DIR"
