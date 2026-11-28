@@ -192,11 +192,24 @@ jobs:
               Number(previousTraffic[0].percentage) === 100 &&
               previousTraffic[0].version_id) {
             const previousVersionId = String(previousTraffic[0].version_id);
-            const previousDetails = await read(
-              base + root + 'workers/' + encodeURIComponent(worker) +
-              '/versions/' + encodeURIComponent(previousVersionId) + '?include=modules',
-              {Authorization: 'Bearer ' + token}
-            );
+            let previousDetails = null;
+            try {
+              previousDetails = await read(
+                base + root + 'workers/' + encodeURIComponent(worker) +
+                '/versions/' + encodeURIComponent(previousVersionId) + '?include=modules',
+                {Authorization: 'Bearer ' + token}
+              );
+            } catch {
+              rollback = {
+                available: false,
+                reason: 'PREVIOUS_DEPLOYMENT_VERSION_DETAIL_UNAVAILABLE',
+                deployment_id: String(previousDeployment.id || ''),
+                deployment_created_on: String(previousDeployment.created_on || ''),
+                version_id: previousVersionId,
+                note: 'No automatic rollback target attested; do not guess'
+              };
+            }
+            if (previousDetails) {
             const pv = previousDetails;
             const previousBindings = Array.isArray(pv?.bindings) ? pv.bindings : [];
             const previousKeys = new Set(previousBindings.map(
@@ -241,6 +254,7 @@ jobs:
               kv_namespace_matches: previousKvMatches,
               secret_values_read_or_printed: false
             };
+            }
           }
           console.log('APD_ROLLBACK_BASELINE_AUDIT ' + JSON.stringify(rollback));
           NODE
