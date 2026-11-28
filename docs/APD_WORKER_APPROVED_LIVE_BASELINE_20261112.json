@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "worker": "ancient-wildflower-cd37",
-  "active_version": "8d0d65d9-a338-45d2-b7e9-68879f35b6d8",
-  "rollback_version": "3bbc9f42-9f65-4eda-83d1-2a0cf7ff25b2",
+  "active_version": "8dd0369a-b6bc-4924-952c-d82ceeb05af1",
+  "rollback_version": null,
   "production_traffic_percent": 100,
   "module": {
-    "name": "worker-cors-candidate.js",
-    "bytes": 739314,
-    "sha256": "d8896f45f5c2e1a95bdbfdf57c0c5f6a49bc3c6d0a6ead5405188f99feb70d90"
+    "name": "worker-diary-candidate.js",
+    "bytes": 904105,
+    "sha256": "a8591683e867542d504c2e91243b036b3b0c886f9bb361fc23c1dd79ebf22c85"
   },
   "expected_binding_count": 29,
   "approved_crons": [
@@ -16,9 +16,10 @@
     "0 21 * * *",
     "1-59/2 * * * *"
   ],
-  "verified_utc": "2026-11-12T17:16:22Z",
-  "evidence": "https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/43267625782",
-  "scope": "cloudflare_production_metadata_only_no_module_source_no_binding_values",
-  "canonical_source_note": "worker-live/worker_hotfix.js remains an older snapshot; never deploy it without re-capture and exact live verification",
-  "release_reason": "Scoped CORS preflight for authenticated GET/PUT/DELETE /api/account/home; unrelated routes unchanged"
+  "verified_utc": "2026-11-28T15:21:26Z",
+  "evidence": "https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/46159427566",
+  "scope": "cloudflare_production_metadata_only_no_module_source_exported_no_binding_values_no_cloudflare_writes",
+  "canonical_source_note": "worker-live/worker_hotfix.js remains an older snapshot; never deploy it; use only exact active version capture and approved candidate workflow",
+  "release_reason": "Read-only re-attestation of the exact active Worker; recovered snapshot and source SHA matched live production byte-for-byte. No deployment performed.",
+  "rollback_status": "NOT_ATTESTED - select and verify a rollback version from current Cloudflare version inventory before any promotion"
 }
