@@ -4,6 +4,9 @@ on:
     paths:
       - 'scripts/apd-career-account-core.mjs'
       - 'scripts/apd-career-account-storage.mjs'
+      - 'scripts/build-apd-career-worker-candidate.mjs'
+      - 'scripts/test-apd-career-full-worker.mjs'
+      - 'scripts/apd-application-diary-account.mjs'
       - 'docs/sql/APD_CAREER_PROFILE_CANDIDATE.sql'
       - 'tests/sql/apd_career_profile_assert.sql'
       - 'scripts/apd-career-account-client.mjs'
@@ -19,6 +22,9 @@ on:
     paths:
       - 'scripts/apd-career-account-core.mjs'
       - 'scripts/apd-career-account-storage.mjs'
+      - 'scripts/build-apd-career-worker-candidate.mjs'
+      - 'scripts/test-apd-career-full-worker.mjs'
+      - 'scripts/apd-application-diary-account.mjs'
       - 'docs/sql/APD_CAREER_PROFILE_CANDIDATE.sql'
       - 'tests/sql/apd_career_profile_assert.sql'
       - 'scripts/apd-career-account-client.mjs'
@@ -51,6 +57,12 @@ jobs:
       - name: Existing commercial and compatibility regressions
         run: |
           node --test scripts/test-apd-commercial-policy.mjs scripts/test-apd-insigne-planner-entitlement.mjs scripts/test-apd-comparador-ui-contract.mjs
+      - name: Original Worker builder, offline only with preserved baseline
+        run: |
+          node --check scripts/build-apd-career-worker-candidate.mjs
+          node scripts/build-apd-career-worker-candidate.mjs
+          node --check tmp/apd-career/worker-career-candidate.mjs
+          node scripts/test-apd-career-full-worker.mjs
       - name: Recovered career contract regression
         run: node --test scripts/test-apd-career-safe-port.mjs
       - name: Original editor browser regression, verified Completo synthetic account
