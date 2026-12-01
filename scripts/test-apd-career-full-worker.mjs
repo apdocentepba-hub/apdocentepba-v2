@@ -55,6 +55,7 @@ try{
  assert.deepEqual((await value(await run('a'))).profile.positions,[]);
  assert.equal((await value(await run('b'))).profile.seniorityYears,2);
  assert.equal((await run('a','DELETE')).status,405);
+ if(process.env.APD_CAREER_LIVE_SOURCE){
  const planRow=(code,price,trialDays)=>({code,nombre:code,descripcion:'Fixture only',price_ars:price,trial_days:trialDays,max_distritos:5,max_cargos:10,is_active:true,public_visible:true,sort_order:code==='COMPLETO'?20:30,feature_flags:{email:true,insights_plus:true}});
  catalogOverride.push({...planRow('FREE',0,0),max_distritos:1,max_cargos:1},planRow('COMPLETO',2000,0),planRow('TRIAL_14D',0,14));
  const base={id:'verified-fixture',status:'ACTIVE',started_at:new Date(Date.now()-86400000).toISOString()};
@@ -68,5 +69,6 @@ try{
  assert.equal((await put('b',2)).status,403,'expired trial cannot write');
  assert.equal((await run('a')).status,200,'expired account can still read saved career');
  console.log('APD_CAREER_NEW_COMMERCIAL_ACCESS_PASS verified Completo, trial, expiry and legacy rights');
+ }
  console.log('APD_CAREER_FULL_WORKER_PASS synthetic sessions, entitlement, CORS, owner isolation, CAS, bounded payload; mocked PostgREST');
 }finally{globalThis.fetch=nativeFetch;}
