@@ -223,3 +223,21 @@ jobs:
         run: |
           docker rm -f apd-career-http >/dev/null 2>&1 || true
           rm -rf tmp/apd-career tmp/apd-career-runtime
+  current-frontend-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Existing v2 page/comparator/day schedule/diary contracts
+        run: |
+          node --test scripts/test-apd-comparador-ui-contract.mjs scripts/test-apd-insigne-planner-entitlement.mjs scripts/test-apd-mi-jornada-comparador.mjs
+      - name: Existing Chromium integration of actual index and comparator (synthetic offers)
+        run: node scripts/test-apd-comparador-browser.mjs
+      - name: Remove browser QA screenshots from ephemeral runner
+        if: always()
+        run: rm -rf tmp/apd-comparator-browser
