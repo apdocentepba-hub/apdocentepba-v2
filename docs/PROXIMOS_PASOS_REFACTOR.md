@@ -54,3 +54,22 @@ No romper estas rutas ya usadas por frontend:
 5. Mantener el PR en borrador y solicitar aprobación antes de modificar producción, integrar o alterar pagos.
 
 **Estado:** inventario y control estático verificados; integración funcional y regresiones reales pendientes. Este punto de control es documentación operativa únicamente.
+
+
+### Matriz de conflicto concreta (lectura del 2026-12-01)
+
+| Archivo o mecanismo | `main` preservado | PR #330 antiguo | Resolución exigida |
+|---|---|---|---|
+| `index.html` | `accountDiaryReleaseEnabled=true`, import de comparador versión `20261126-commercial1`; ya tiene contenedor `apd-career-tools-host` | `accountDiaryReleaseEnabled=false`, import y estructura de carrera de noviembre 24 | Nunca reemplazar archivo completo; preservar diario activo y cargar carrera detrás de bandera cerrada |
+| `apd_comparador_panel.mjs` | Textos y derechos `COMPLETO`/`TRIAL_14D`, con coexistencia heredada `INSIGNE`; sección de herramientas más reciente | Textos que declaran herramientas exclusivas de Insigne | Tomar la política comercial de `main`, no reintroducir exclusividad comercial de Insigne |
+| `scripts/apd-insigne-planner-entitlement.mjs` | Misma huella SHA `867a94ab7fd5feee63d5f79d7263873f070770be` en ambas ramas | Idéntico | Reutilizar una sola copia existente; no renombrar ni alterar autorizaciones sin regresiones |
+| `scripts/apd-application-diary-ui.mjs` | Huella `768eda380a82d4e9c445cb9dff82a4b275cb589a` | Idéntica | No copiar ni editar; respetar funcionalidad de postulaciones |
+| `scripts/apd-career-account-{core,client,storage}.mjs` | Todavía no existen en `main` | Implementados en PR #330 | Portar únicamente como unidad comprobada, sin habilitar endpoint público, SQL o UI hasta pruebas |
+| `scripts/apd-career-profile-core.mjs` | Ya existe una versión anterior | PR #330 tiene versión ampliada | Evaluar cambios aditivos individualmente, verificar importadores y pruebas de comparador |
+| `scripts/apd-career-editor-ui.mjs`, `scripts/apd-career-panel-coordinator.mjs` | Ausentes | Candidatos en #330 | Mantener detrás de bandera de publicación y permisos servidor |
+
+**Hallazgo bloqueante de integración directa:** el candidato #330 podría desactivar el diario de postulaciones que en `main` está habilitado y reintroducir mensajes «exclusivo Insigne», contrarios al manifiesto comercial. Este es un conflicto comprobado de fuentes, **no** una regresión ejecutada.
+
+**Pruebas exigidas para resolverlo:** contratos de `scripts/test-apd-comparador-ui-contract.mjs`; `scripts/test-apd-career-account.mjs`, `scripts/test-apd-career-editor-browser.mjs`, `scripts/test-apd-career-full-worker.mjs`; pruebas de la política comercial, Chromium móvil/escritorio, PostgreSQL 17 descartable, y comparación exacta de publicación y rollback. No dar por pasadas las pruebas del PR viejo por el simple hecho de haber estado verdes en su fecha.
+
+**Restricción adicional del entorno de auditoría:** el conector permite leer y versionar GitHub, pero la copia de código no pudo clonarse con `git ls-remote` desde el entorno local por fallo DNS a github.com. La consulta de estados de CI por SHA no devolvió ejecuciones para ambos heads. No se ejecutaron pruebas Node/Chromium/PostgreSQL reales en esta intervención. No publicar mientras esa evidencia sea inexistente.
