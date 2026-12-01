@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 const chrome=['google-chrome','chromium','chromium-browser'].find(x=>spawnSync('which',[x]).status===0);
 assert.ok(chrome,'Chromium required');
-const page=`<!doctype html><meta charset="utf-8"><div id="host"></div><pre id="result">RUNNING</pre><script type="module">
+const page=`<!doctype html><meta charset="utf-8"><div id="host"></div><pre id="result">RUNNING</pre><script>\nwindow.__apdReported=false;window.__apdReport=message=>{if(window.__apdReported)return;window.__apdReported=true;document.querySelector("#result").textContent=message;fetch("/__career_result",{method:"POST",body:message}).catch(()=>{});};\nwindow.addEventListener("error",event=>window.__apdReport("BROWSER_ERROR: "+event.message));\nwindow.addEventListener("unhandledrejection",event=>window.__apdReport("UNHANDLED_REJECTION: "+String(event.reason)));\nsetTimeout(()=>window.__apdReport("MODULE_OR_DOM_TIMEOUT: "+document.querySelector("#result").textContent),15000);\n</script><script type="module">
 import {mountCareerEditor} from '/scripts/apd-career-editor-ui.mjs';
 import {createCareerPanelCoordinator} from '/scripts/apd-career-panel-coordinator.mjs';
 import {createCareerClient} from '/scripts/apd-career-account-client.mjs';
@@ -74,7 +74,7 @@ const server=createServer(async (req,res)=>{
  }
  if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(page);}
  if(/^\/scripts\/apd-(career-[a-z-]+|account-schedule-core|insigne-planner-entitlement)\.mjs$/.test(req.url)){try{const content=readFileSync('.'+req.url);res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(content);}catch{}}
- res.writeHead(404);res.end();
+ console.error('APD_SAFE_PORT_HTTP_404 '+req.url);res.writeHead(404);res.end();
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const profile=mkdtempSync(join(tmpdir(),'apd-career-browser-'));
