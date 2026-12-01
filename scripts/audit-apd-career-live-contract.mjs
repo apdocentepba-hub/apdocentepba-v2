@@ -1,5 +1,5 @@
 /** Read-only manifest gate for PR #363. No remote module persistence or deploy. */
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const token=String(process.env.CLOUDFLARE_API_TOKEN||'');
 const configured=String(process.env.CLOUDFLARE_ACCOUNT_ID||'');
@@ -56,6 +56,15 @@ const anchor={
 };
 if(!anchor.session||!anchor.subscription||!anchor.scheduled)
  throw Error('APD_LIVE_AUDIT_BLOCKED: required authorization or scheduler anchors unavailable');
+// Deliberately ephemeral and disabled by default. Source never leaves this GitHub runner.
+if(process.env.APD_CAREER_CAPTURE_LOCAL==='1'){
+ if(anchor.careerRoute)throw Error('APD_LIVE_AUDIT_BLOCKED: career endpoint already exists');
+ if(!anchor.diaryRoute)throw Error('APD_LIVE_AUDIT_BLOCKED: existing diary route not found');
+ if(!anchor.accountPreferences)throw Error('APD_LIVE_AUDIT_BLOCKED: current route insertion anchor missing');
+ mkdirSync('tmp/apd-career',{recursive:true});
+ writeFileSync('tmp/apd-career/active-worker.mjs',module,{mode:0o600});
+ console.log('APD_CAREER_EPHEMERAL_CAPTURE_READY only in runner tmp; no artifact upload');
+}
 console.log('APD_CAREER_READ_ONLY_LIVE_AUDIT '+JSON.stringify({
  trafficPercent:100,oneActiveVersion:true,
  bytes:module.length,sha256Prefix:digest(module).slice(0,12),
