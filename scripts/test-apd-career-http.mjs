@@ -37,6 +37,15 @@ async function disposableDatabase(request){
    : [];
   diaryContractCalls.push({resource:local.pathname,method:request.method,status:response.status,params});
  }
+ if(!response.ok){
+  const error=await response.clone().json().catch(()=>({}));
+  // Fixture-only diagnostic: never display remote credentials or request bodies.
+  const code=typeof error.code==='string'?error.code.slice(0,30):null;
+  console.error('APD_DISPOSABLE_POSTGREST_ERROR',JSON.stringify({
+   method:request.method,resource:local.pathname,status:response.status,code,
+   category:code==='42P01'?'missing-table':code==='42703'?'missing-column':code==='42501'?'permission':code?.startsWith('PGRST')?'schema-cache':'other'
+  }));
+ }
  if(!response.ok&&local.pathname.includes('application_diary')){
   const error=await response.clone().json().catch(()=>({}));
   console.error('Disposable diary storage error',local.pathname,response.status,error.code,error.message);
@@ -54,6 +63,7 @@ async function login(account){
   method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({email:'career-'+account+'@example.invalid',password:'career-fixture-'+account})
  });
+ if(response.status!==200)console.error('APD_LOGIN_FIXTURE_STATUS',response.status);
  assert.equal(response.status,200,'password login');
  const session=await response.json();
  assert.equal(session.ok,true);
