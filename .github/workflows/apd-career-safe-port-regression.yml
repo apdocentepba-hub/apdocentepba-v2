@@ -128,3 +128,29 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/audit-apd-career-live-contract.mjs
+  live-candidate-stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Capture verified active Worker in local temp only (GET requests)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          APD_CAREER_CAPTURE_LOCAL: '1'
+        run: node scripts/audit-apd-career-live-contract.mjs
+      - name: Build additive candidate from exact live Worker and run offline HTTP tests
+        env:
+          APD_CAREER_LIVE_SOURCE: tmp/apd-career/active-worker.mjs
+        run: |
+          node scripts/build-apd-career-worker-candidate.mjs
+          node --check tmp/apd-career/worker-career-candidate.mjs
+          node scripts/test-apd-career-full-worker.mjs
+      - name: Destroy runner-only captured source and candidate
+        if: always()
+        run: rm -rf tmp/apd-career
