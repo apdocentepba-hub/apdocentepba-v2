@@ -4,6 +4,9 @@ on:
     paths:
       - 'scripts/apd-career-account-core.mjs'
       - 'scripts/apd-career-account-client.mjs'
+      - 'scripts/apd-career-editor-ui.mjs'
+      - 'scripts/apd-career-panel-coordinator.mjs'
+      - 'scripts/apd-career-statutory-pay.mjs'
       - 'scripts/test-apd-career-safe-port.mjs'
       - '.github/workflows/apd-career-safe-port-regression.yml'
   push:
@@ -31,6 +34,9 @@ jobs:
         run: |
           node --check scripts/apd-career-account-core.mjs
           node --check scripts/apd-career-account-client.mjs
+          node --check scripts/apd-career-editor-ui.mjs
+          node --check scripts/apd-career-panel-coordinator.mjs
+          node --check scripts/apd-career-statutory-pay.mjs
           node --check scripts/test-apd-career-safe-port.mjs
       - name: Existing commercial and compatibility regressions
         run: |
