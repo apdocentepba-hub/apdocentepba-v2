@@ -1,0 +1,39 @@
+name: APD career safe port regression (no deploy)
+on:
+  pull_request:
+    paths:
+      - 'scripts/apd-career-account-core.mjs'
+      - 'scripts/apd-career-account-client.mjs'
+      - 'scripts/test-apd-career-safe-port.mjs'
+      - '.github/workflows/apd-career-safe-port-regression.yml'
+  push:
+    branches:
+      - 'audit/continuidad-manifiesto-20261201'
+    paths:
+      - 'scripts/apd-career-account-core.mjs'
+      - 'scripts/apd-career-account-client.mjs'
+      - 'scripts/test-apd-career-safe-port.mjs'
+      - '.github/workflows/apd-career-safe-port-regression.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          node --check scripts/apd-career-account-core.mjs
+          node --check scripts/apd-career-account-client.mjs
+          node --check scripts/test-apd-career-safe-port.mjs
+      - name: Existing commercial and compatibility regressions
+        run: |
+          node --test scripts/test-apd-commercial-policy.mjs scripts/test-apd-insigne-planner-entitlement.mjs scripts/test-apd-comparador-ui-contract.mjs
+      - name: Recovered career contract regression
+        run: node --test scripts/test-apd-career-safe-port.mjs
