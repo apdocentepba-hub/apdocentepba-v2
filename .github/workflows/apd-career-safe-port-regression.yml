@@ -199,6 +199,11 @@ jobs:
       - name: Disposable database and PostgREST, no production connection
         run: |
           createdb apd_career_http
+          psql -X -v ON_ERROR_STOP=1 -d apd_career_http <<'SQL'
+          CREATE ROLE anon;
+          CREATE ROLE authenticated;
+          CREATE ROLE service_role BYPASSRLS;
+          SQL
           psql -X -v ON_ERROR_STOP=1 -d apd_career_http -f tests/sql/apd_career_http_fixture.sql
           psql -X -v ON_ERROR_STOP=1 -d apd_career_http -f docs/sql/APD_CAREER_PROFILE_CANDIDATE.sql
           psql -X -v ON_ERROR_STOP=1 -d apd_career_http -f docs/sql/APD_APPLICATION_DIARY_CANDIDATE.sql
