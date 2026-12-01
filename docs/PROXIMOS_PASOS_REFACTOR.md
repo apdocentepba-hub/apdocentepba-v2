@@ -84,3 +84,24 @@ No romper estas rutas ya usadas por frontend:
 - **Límite crítico:** el constructor recuperado trabaja por defecto sobre `worker-live/worker_hotfix.js` (SHA `95dad32d39decdf241400eee85484588eafb3559`), no sobre `worker.js` del `main` actual (SHA `9eed9a96fca798f6652dc49114c32d63afb3318c`). El Worker de `main` carece de los marcadores exactos `handleAccountPreferencesSecureV1` y `API_URL_PREFIX3 + "/account/preferences"` del constructor. El pase del test NO demuestra compatibilidad con ese `worker.js`, ni identifica por sí solo cuál es el bundle activo en Cloudflare. No forzar reemplazos textuales.
 - El constructor original añade un handler de diario cuando la referencia carece de la ruta. Esta lógica heredada incluye texto de Insigne; jamás desplegarla como nuevo catálogo ni sustituir el diario habilitado del `main`. Validar el Worker real, preservar la ruta y los permisos existentes.
 - Próxima condición de aceptación: obtener lectura verificable de versión activa Cloudflare, hash y bindings; comprobar qué rutas del diario existen allí; reconciliar candidato con ese bundle en PR aislado, sin cambiar comportamiento de los otros handlers. Después ejecutar prueba de workerd/Miniflare y PostgREST reales descartables con dos sesiones, y preservar reversión; solicitar permiso de publicación.
+
+
+### Punto de control verificable — 2026-12-01 23:29 UTC · Worker activo y HTTP alojado
+
+**Auditoría remota, solo lectura:**
+- Workflow de origen: https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/46769271024
+- En Cloudflare: una versión única al 100% del tráfico, 29 bindings existentes preservados, módulo activo de 904105 bytes, SHA-256 prefijo `a8591683e867`. Este digest es un identificador de la lectura, no un permiso de despliegue.
+- Rutas verificadas en el código vivo: sesión, permisos, preferencias y `/account/application-diary` presentes; `/account/career` ausente. El código productivo no coincide con el snapshot `worker-live/worker_hotfix.js` ni con la versión del manifiesto antiguo.
+- El candidato se construye a partir de bytes leídos en GitHub Actions **solo dentro de `tmp/apd-career` del runner**, preservando la ruta ya existente del diario; la operación remota es GET, sin modificación de Cloudflare ni publicación del módulo como artifact.
+
+**Integración funcional realizada en laboratorio (PASS):**
+- https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/46770106160
+- Job `live-hosted-integration`: Worker real capturado como fuente, candidato temporal de ruta aditiva, Miniflare/workerd, PostgREST 16.3 y PostgreSQL 17 descartable.
+- Registros `APD_CAREER_WORKERD_PASS`: login real contra base de ensayo, cambio de sesión, dos cuentas, control de revisión CAS, rollback del módulo y recuperación.
+- Registros `APD_DEPLOYED_DIARY_BROWSER_CLIENT_PASS_WITH_FIXTURE` y `APD_DIARY_WORKERD_PASS`: se mantuvo la ruta `/api/account/application-diary`, escritura/lectura, aislamiento, revisión concurrente (200/409), retiro y recuperación.
+- Jobs independientes `contracts`, `postgres-contract`, `live-candidate-stage`, `live-readonly` y control de duplicados del router también aprobados.
+- Un fallo inicial HTTP 500 provenía de la fixture desactualizada, que omitía el catálogo `subscription_plans`. Se agregó **solo en `tests/sql/apd_career_http_fixture.sql`**, no se alteró la base productiva ni el Worker.
+
+**Bloqueos que persisten antes de publicación:** el candidato no existe en el frontend ni se despliega; falta validar con `COMPLETO` y `TRIAL_14D` mediante sesiones reales de laboratorio contra el Worker activo, revisar restricciones comerciales/persistencia y preparar un cambio único auditable de versión con staging a 0%, smoke de todos los endpoints y reversión verificable. Solicitar autorización específica antes de merge, despliegue, migración productiva o habilitación.
+
+**Estado de seguridad:** PR #363 mantiene `draft=true`, `main` intacto y ninguna operación de escritura en Cloudflare/Supabase productivos. Los datos de fixture son totalmente ficticios.
