@@ -18,7 +18,7 @@ const rows=new Map();let token='A',lost=false,puts=0;
 const p={schema:1,seniorityYears:10,positions:[{id:'c1',schoolKey:'0005MS0004',school:'Escuela de ensayo',role:'Matemática',level:'Secundaria',kind:'modulo',status:'titular',quantity:2,modules:['T1-1'],blocks:[{day:1,start:'14:00',end:'16:00'}]}]};
 rows.set('A',{profile:p,revision:1});
 const deps={authenticate:async req=>({id:req.headers.get('authorization').slice(7)}),entitled:async()=>true,read:async id=>rows.get(id)||null,compareAndSet:async(id,data)=>{puts++;if((rows.get(id)?.revision||0)!==data.revision)return null;const record={profile:data.profile,revision:data.revision+1};rows.set(id,record);return record;}};
-const client=createCareerClient({base:location.origin,getToken:()=>token,fetcher:async(url,opts)=>{const r=await careerAccountRequest(new Request(url,opts),deps);if(lost&&opts.method==='PUT'){lost=false;throw Error('Conexión interrumpida');}return new Response(JSON.stringify(r.body),{status:r.status});}});
+const client=createCareerClient({base:'https://fixture.invalid/',getToken:()=>token,fetcher:async(url,opts)=>{const r=await careerAccountRequest(new Request(url,opts),deps);if(lost&&opts.method==='PUT'){lost=false;throw Error('Conexión interrumpida');}return new Response(JSON.stringify(r.body),{status:r.status});}});
 const host=document.querySelector('#host'),status=()=>host.querySelector('[role=status]').textContent,save=()=>host.querySelector('button[type=submit]'),years=()=>host.querySelector('input[type=number]'),button=t=>[...host.querySelectorAll('button')].find(n=>n.textContent===t);
 const edit=v=>{years().value=v;years().dispatchEvent(new Event('input',{bubbles:true}));};
 const submit=()=>host.querySelector('form').requestSubmit();
