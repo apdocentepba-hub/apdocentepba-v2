@@ -49,7 +49,12 @@ async function handleAccountCareerSecureV1(request,env,diary=false){
    read:storage.read,compareAndSet:storage.compareAndSet
   });
   return apdCareerCorsV1(request,json2(result.body,result.status));
- }catch{return apdCareerCorsV1(request,json2({ok:false,message:'No se pudo confirmar la operación'},503));}
+ }catch(error){
+  // Fixture-only diagnostics: never log exception details for production origins.
+  if(env?.SUPABASE_URL==='https://fixture.invalid')
+   console.error('APD_FIXTURE_CAREER_HANDLER_ERROR',String(error?.name||'Error'),String(error?.message||'').slice(0,160));
+  return apdCareerCorsV1(request,json2({ok:false,message:'No se pudo confirmar la operación'},503));
+ }
 }
 `;
 const mark='async function handleAccountPreferencesSecureV1(request, env) {';
