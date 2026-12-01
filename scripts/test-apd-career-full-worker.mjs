@@ -56,7 +56,7 @@ try{
  assert.equal((await value(await run('b'))).profile.seniorityYears,2);
  assert.equal((await run('a','DELETE')).status,405);
  const planRow=(code,price,trialDays)=>({code,nombre:code,descripcion:'Fixture only',price_ars:price,trial_days:trialDays,max_distritos:5,max_cargos:10,is_active:true,public_visible:true,sort_order:code==='COMPLETO'?20:30,feature_flags:{email:true,insights_plus:true}});
- catalogOverride.push(planRow('COMPLETO',2000,0),planRow('TRIAL_14D',0,14));
+ catalogOverride.push({...planRow('FREE',0,0),max_distritos:1,max_cargos:1},planRow('COMPLETO',2000,0),planRow('TRIAL_14D',0,14));
  const base={id:'verified-fixture',status:'ACTIVE',started_at:new Date(Date.now()-86400000).toISOString()};
  planOverrides.set(ids.a,{...base,user_id:ids.a,plan_code:'COMPLETO',source:'mercadopago_checkout',current_period_ends_at:expiry});
  planOverrides.set(ids.b,{...base,user_id:ids.b,plan_code:'TRIAL_14D',source:'trial_complete_14d',trial_ends_at:expiry});
