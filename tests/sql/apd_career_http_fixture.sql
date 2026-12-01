@@ -1,4 +1,15 @@
 -- Disposable CI database only. Roles are shared with the SQL regression database.
+-- Newer live Worker reads the plan catalog even during fixture account login.
+-- Disposable baseline only; no rows needed for these legacy entitlement fixtures.
+CREATE TABLE public.subscription_plans (
+ code text PRIMARY KEY, nombre text, descripcion text,
+ price_ars integer, trial_days integer, max_distritos integer, max_cargos integer,
+ public_visible boolean NOT NULL DEFAULT false, mercadopago_plan_id text,
+ feature_flags jsonb NOT NULL DEFAULT '{}'::jsonb,
+ is_active boolean NOT NULL DEFAULT true, sort_order integer NOT NULL DEFAULT 0
+);
+GRANT SELECT ON public.subscription_plans TO service_role;
+
 CREATE TABLE public.users (
  id uuid PRIMARY KEY, email text UNIQUE NOT NULL, password_hash text NOT NULL,
  nombre text, apellido text, celular text, activo boolean DEFAULT true,
