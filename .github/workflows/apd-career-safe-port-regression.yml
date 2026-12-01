@@ -94,6 +94,6 @@ jobs:
             psql -X -At -v ON_ERROR_STOP=1 -c "SET ROLE service_role; SELECT count(*) FROM public.apd_career_profile_cas('11111111-1111-4111-8111-111111111111','{\"schema\":1,\"seniorityYears\":11,\"positions\":[]}',2)" > "/tmp/apd-career-writer-$i" &
           done
           wait
-          test "$(cat /tmp/apd-career-writer-1 /tmp/apd-career-writer-2 | grep -E '^[01]$' | sort | tr '\\n' ' ')" = '0 1 '
+          test "$(cat /tmp/apd-career-writer-1 /tmp/apd-career-writer-2 | grep -E '^[01]$' | sort | tr '\n' ' ')" = '0 1 '
           test "$(psql -X -At -v ON_ERROR_STOP=1 -c 'SELECT revision FROM public.user_career_profile')" = '3'
           echo APD_CAREER_CONCURRENT_CAS_PASS
