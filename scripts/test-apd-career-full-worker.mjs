@@ -22,6 +22,7 @@ globalThis.fetch=async(input,init)=>{
   const id=filter(u,'user_id'),row=rows.get(id);assert.ok(Object.values(ids).includes(id));
   return json(row?[{user_id:badOwner?ids.b:id,...row}]:[]);
  }
+ if(u.pathname!=='/rest/v1/rpc/apd_career_profile_cas')console.error('APD_FIXTURE_UNHANDLED_RESOURCE',u.pathname,req.method);
  assert.equal(u.pathname,'/rest/v1/rpc/apd_career_profile_cas');assert.equal(req.method,'POST');assert.equal(req.redirect,'manual');
  const body=await req.json();assert.deepEqual(Object.keys(body).sort(),['p_profile','p_revision','p_user']);
  if(failWrite)return json({error:'private backend detail'},500);
