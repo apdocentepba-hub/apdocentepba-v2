@@ -45,7 +45,14 @@ async function handleAccountCareerSecureV1(request,env,diary=false){
   const storage=(diary?createDiaryStorage:createCareerStorage)({base:env.SUPABASE_URL,serviceKey:env.SUPABASE_SERVICE_ROLE_KEY});
   const result=await (diary?diaryAccountRequest:careerAccountRequest)(request,{
    authenticate:req=>getSessionUserByBearer(env,req),
-   entitled:id=>hasAccountCareerAccessV1(env,id),
+   entitled:async id=>{
+    try{return await hasAccountCareerAccessV1(env,id);}
+    catch(error){
+     if(env?.SUPABASE_URL==='https://fixture.invalid')
+      console.error('APD_FIXTURE_ENTITLEMENT_ERROR',String(error?.name||'Error'),String(error?.message||'').slice(0,160));
+     throw error;
+    }
+   },
    read:storage.read,compareAndSet:storage.compareAndSet
   });
   return apdCareerCorsV1(request,json2(result.body,result.status));
