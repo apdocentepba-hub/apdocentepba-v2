@@ -8,6 +8,7 @@ on:
       - 'scripts/apd-career-panel-coordinator.mjs'
       - 'scripts/apd-career-statutory-pay.mjs'
       - 'scripts/test-apd-career-safe-port.mjs'
+      - 'scripts/test-apd-career-safe-port-browser.mjs'
       - '.github/workflows/apd-career-safe-port-regression.yml'
   push:
     branches:
@@ -16,6 +17,7 @@ on:
       - 'scripts/apd-career-account-core.mjs'
       - 'scripts/apd-career-account-client.mjs'
       - 'scripts/test-apd-career-safe-port.mjs'
+      - 'scripts/test-apd-career-safe-port-browser.mjs'
       - '.github/workflows/apd-career-safe-port-regression.yml'
 permissions:
   contents: read
@@ -38,8 +40,11 @@ jobs:
           node --check scripts/apd-career-panel-coordinator.mjs
           node --check scripts/apd-career-statutory-pay.mjs
           node --check scripts/test-apd-career-safe-port.mjs
+          node --check scripts/test-apd-career-safe-port-browser.mjs
       - name: Existing commercial and compatibility regressions
         run: |
           node --test scripts/test-apd-commercial-policy.mjs scripts/test-apd-insigne-planner-entitlement.mjs scripts/test-apd-comparador-ui-contract.mjs
       - name: Recovered career contract regression
         run: node --test scripts/test-apd-career-safe-port.mjs
+      - name: Original editor browser regression, verified Completo synthetic account
+        run: node scripts/test-apd-career-safe-port-browser.mjs
