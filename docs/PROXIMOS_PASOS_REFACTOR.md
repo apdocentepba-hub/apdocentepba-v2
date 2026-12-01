@@ -105,3 +105,15 @@ No romper estas rutas ya usadas por frontend:
 **Bloqueos que persisten antes de publicación:** el candidato no existe en el frontend ni se despliega; falta validar con `COMPLETO` y `TRIAL_14D` mediante sesiones reales de laboratorio contra el Worker activo, revisar restricciones comerciales/persistencia y preparar un cambio único auditable de versión con staging a 0%, smoke de todos los endpoints y reversión verificable. Solicitar autorización específica antes de merge, despliegue, migración productiva o habilitación.
 
 **Estado de seguridad:** PR #363 mantiene `draft=true`, `main` intacto y ninguna operación de escritura en Cloudflare/Supabase productivos. Los datos de fixture son totalmente ficticios.
+
+
+### Cierre de ensayos de esta etapa — 2026-12-01 23:33 UTC
+
+**Última suite íntegra aprobada:** https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/46770924991, commit `505ae52a21a321a6d030ce8f865be89af5f8b19d`.
+
+- Cinco jobs PASS: `contracts` (incluye Chromium), `postgres-contract`, `live-readonly`, `live-candidate-stage`, `live-hosted-integration`. Otros workflows de router y diario del PR también PASS.
+- La prueba sobre el **Worker activo** comprueba `COMPLETO` vigente y `TRIAL_14D` vigente, y deniega la escritura tras el vencimiento de ambos. Los derechos `INSIGNE` heredados se siguen probando. `FREE` figura como parte del catálogo técnico de tres códigos, pero no como tercero de pago. Registro `APD_CAREER_NEW_COMMERCIAL_ACCESS_PASS`.
+- La prueba sobre **copia histórica** conserva sus verificaciones de derechos anteriores, sin exigir contratos comerciales creados posteriormente.
+- El constructor de Worker fue restaurado **byte a byte** desde PR #330 tras las pruebas de diagnóstico; el código de producto no incorpora trazas temporales. Las modificaciones para el nuevo esquema comercial se limitan a *fixtures* y pruebas.
+- La prueba alojada del Worker vigente usó PostgREST y PostgreSQL 17 descartables, con login, dos cuentas, cambios CAS, rollback, y `Mis postulaciones` preservado. No hay cambios sobre `main`, Cloudflare, Supabase productivo ni pagos.
+- Antes de publicación siguen pendientes los ensayos con el entorno de staging administrado y 0% de tráfico, las comprobaciones de permisos sobre una copia autorizada de esquema productivo, la regresión de extremos completos del frontend actual y autorización expresa de release y migración. **No interpretar PASS de laboratorio como disponibilidad pública.**
