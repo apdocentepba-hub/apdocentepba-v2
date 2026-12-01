@@ -117,3 +117,13 @@ No romper estas rutas ya usadas por frontend:
 - El constructor de Worker fue restaurado **byte a byte** desde PR #330 tras las pruebas de diagnóstico; el código de producto no incorpora trazas temporales. Las modificaciones para el nuevo esquema comercial se limitan a *fixtures* y pruebas.
 - La prueba alojada del Worker vigente usó PostgREST y PostgreSQL 17 descartables, con login, dos cuentas, cambios CAS, rollback, y `Mis postulaciones` preservado. No hay cambios sobre `main`, Cloudflare, Supabase productivo ni pagos.
 - Antes de publicación siguen pendientes los ensayos con el entorno de staging administrado y 0% de tráfico, las comprobaciones de permisos sobre una copia autorizada de esquema productivo, la regresión de extremos completos del frontend actual y autorización expresa de release y migración. **No interpretar PASS de laboratorio como disponibilidad pública.**
+
+
+### Revalidación del frontend original — 2026-12-01
+
+- La prueba existente `scripts/test-apd-comparador-browser.mjs` se incorporó como job obligatorio `current-frontend-regression` al workflow del PR #363, sin modificar `index.html`, `app_v2.js`, estilos ni rutas comerciales.
+- Evidencia ejecutada: https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/46771258087 — **6/6 jobs PASS** (`contracts`, `current-frontend-regression`, `postgres-contract`, `live-readonly`, `live-candidate-stage`, `live-hosted-integration`).
+- La regresión del frontend usa DOM y navegación originales con datos sintéticos, cubriendo carga horaria, comparador y «Mis postulaciones». Se ejecuta desde CI en Chromium sin conexión a cuentas productivas.
+- La prueba del editor de carrera recuperado sigue siendo independiente y aislada. **No se enlazó todavía al frontend publicado.** Que ambas suites pasen no equivale a probar el montaje integrado del nuevo editor dentro de la página real; esta limitación permanece como criterio de aceptación.
+- Siguiente control dentro del manifiesto: prueba acumulativa del montaje del editor en el contenedor existente `#apd-career-tools-host`, con feature flag inicialmente cerrada, permisos `COMPLETO`/`TRIAL_14D` comprobados desde backend y preservación del diario existente. Ejecutar en laboratorio y contrastar la versión viva inmediatamente antes de preparar un despliegue.
+- **Regla de liberación inalterada:** no fusionar, no migrar Supabase productivo y no cargar versiones Cloudflare/staging sin aprobación específica y rollback verificable. Cualquier deriva de versión activa, binding o ruta requiere reconstrucción y nuevas pruebas.
