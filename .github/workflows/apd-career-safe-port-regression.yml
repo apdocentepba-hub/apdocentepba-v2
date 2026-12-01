@@ -6,6 +6,7 @@ on:
       - 'scripts/apd-career-account-storage.mjs'
       - 'scripts/build-apd-career-worker-candidate.mjs'
       - 'scripts/test-apd-career-full-worker.mjs'
+      - 'scripts/audit-apd-career-live-contract.mjs'
       - 'scripts/apd-application-diary-account.mjs'
       - 'docs/sql/APD_CAREER_PROFILE_CANDIDATE.sql'
       - 'tests/sql/apd_career_profile_assert.sql'
@@ -24,6 +25,7 @@ on:
       - 'scripts/apd-career-account-storage.mjs'
       - 'scripts/build-apd-career-worker-candidate.mjs'
       - 'scripts/test-apd-career-full-worker.mjs'
+      - 'scripts/audit-apd-career-live-contract.mjs'
       - 'scripts/apd-application-diary-account.mjs'
       - 'docs/sql/APD_CAREER_PROFILE_CANDIDATE.sql'
       - 'tests/sql/apd_career_profile_assert.sql'
@@ -109,3 +111,20 @@ jobs:
           test "$(cat /tmp/apd-career-writer-1 /tmp/apd-career-writer-2 | grep -E '^[01]$' | sort | tr '\n' ' ')" = '0 1 '
           test "$(psql -X -At -v ON_ERROR_STOP=1 -c 'SELECT revision FROM public.user_career_profile')" = '3'
           echo APD_CAREER_CONCURRENT_CAS_PASS
+  live-readonly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax of read-only preflight
+        run: node --check scripts/audit-apd-career-live-contract.mjs
+      - name: Inspect active Cloudflare metadata and route anchors, GET only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/audit-apd-career-live-contract.mjs
