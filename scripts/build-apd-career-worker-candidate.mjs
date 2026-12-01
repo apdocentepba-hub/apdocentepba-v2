@@ -45,23 +45,11 @@ async function handleAccountCareerSecureV1(request,env,diary=false){
   const storage=(diary?createDiaryStorage:createCareerStorage)({base:env.SUPABASE_URL,serviceKey:env.SUPABASE_SERVICE_ROLE_KEY});
   const result=await (diary?diaryAccountRequest:careerAccountRequest)(request,{
    authenticate:req=>getSessionUserByBearer(env,req),
-   entitled:async id=>{
-    try{return await hasAccountCareerAccessV1(env,id);}
-    catch(error){
-     if(env?.SUPABASE_URL==='https://fixture.invalid')
-      console.error('APD_FIXTURE_ENTITLEMENT_ERROR',String(error?.name||'Error'),String(error?.message||'').slice(0,160));
-     throw error;
-    }
-   },
+   entitled:id=>hasAccountCareerAccessV1(env,id),
    read:storage.read,compareAndSet:storage.compareAndSet
   });
   return apdCareerCorsV1(request,json2(result.body,result.status));
- }catch(error){
-  // Fixture-only diagnostics: never log exception details for production origins.
-  if(env?.SUPABASE_URL==='https://fixture.invalid')
-   console.error('APD_FIXTURE_CAREER_HANDLER_ERROR',String(error?.name||'Error'),String(error?.message||'').slice(0,160));
-  return apdCareerCorsV1(request,json2({ok:false,message:'No se pudo confirmar la operación'},503));
- }
+ }catch{return apdCareerCorsV1(request,json2({ok:false,message:'No se pudo confirmar la operación'},503));}
 }
 `;
 const mark='async function handleAccountPreferencesSecureV1(request, env) {';
