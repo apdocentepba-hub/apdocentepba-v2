@@ -133,3 +133,9 @@ No romper estas rutas ya usadas por frontend:
 - CI 46996290859: 6/6 PASS en ad6189d5, antes del montaje.
 - Se recupera selectivamente el bootstrap de carrera del #361, sin recuperación FREE ni cambios comerciales, con bandera false, limpieza de sesión y CSS. Se mantiene el comparador actual sin proyección de carrera: siguiente etapa separada.
 - No merge, no despliegue, no migración. Las nuevas pruebas de montaje aún requieren CI y navegador con bandera de ensayo habilitada.
+
+
+### Ampliación autorizada 2026-12-02: sustitución de designaciones
+- CI anterior 46996617662: 6/6 jobs PASS. Verificación pública exacta 46996617578 FAIL por diferencia index.html candidato/no publicado; mantener guard.
+- Nuevo motor puro de escenarios y siete pruebas: distingue acumular/sustituir, titularidad protegida, fecha de suplencia informada, horizonte hipotético, carga y revisión administrativa. Ley 10579 arts 107-113: https://normas.gba.gob.ar/documentos/xkdoDUAB.html ; Decreto 2485/92 art 108 VII: https://test.normas.gba.gob.ar/documentos/6RKG2Lun.html . No probabilidades inventadas ni cese automático febrero.
+- El esquema carrera v1 no admite fechas adicionales: pendiente diseñar evolución compatible, validación servidor/SQL y editor; no alterar persistencia existente en este commit. Pendientes múltiples conflictos, remuneración comparable, calendario oficial y UI separada de ofertas compatibles. No merge ni deploy.

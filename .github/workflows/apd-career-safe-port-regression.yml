@@ -5,6 +5,8 @@ on:
       - 'index.html'
       - 'apd_comparador_panel.css'
       - 'scripts/test-apd-comparador-ui-contract.mjs'
+      - 'scripts/apd-career-substitution.mjs'
+      - 'scripts/test-apd-career-substitution.mjs'
       - 'scripts/apd-career-account-core.mjs'
       - 'scripts/apd-career-account-storage.mjs'
       - 'scripts/build-apd-career-worker-candidate.mjs'
@@ -31,6 +33,8 @@ on:
       - 'index.html'
       - 'apd_comparador_panel.css'
       - 'scripts/test-apd-comparador-ui-contract.mjs'
+      - 'scripts/apd-career-substitution.mjs'
+      - 'scripts/test-apd-career-substitution.mjs'
       - 'scripts/apd-career-account-core.mjs'
       - 'scripts/apd-career-account-storage.mjs'
       - 'scripts/build-apd-career-worker-candidate.mjs'
@@ -60,6 +64,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Advisory substitution scenarios (no production access)
+        run: node --test scripts/test-apd-career-substitution.mjs
       - name: Syntax checks
         run: |
           node --check scripts/apd-career-account-core.mjs
