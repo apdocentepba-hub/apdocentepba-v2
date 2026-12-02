@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {compareSubstitution as compare} from './apd-career-substitution.mjs';
+const current={status:'suplente',kind:'modulo',quantity:4,reportedEnd:'2026-06-30'};
+const offer={status:'provisional',kind:'modulo',quantity:4};
+const base={current,offer,asOf:'2026-05-01',horizon:'2027-03-01',overlap:'overlap',conflictScope:'whole-position'};
+test('potential upgrade, not guarantee or action',()=>{const x=compare(base);assert.equal(x.result,'potential-stability-upgrade');assert.equal(x.scenarios.currentReportedDays,61);assert.equal(x.scenarios.continuityToHorizonDays,304);assert.equal(x.scenarios.offerReportedDays,null);assert.equal(x.probability,null);assert.equal(x.automaticAction,false);assert.equal(x.legalEligibility,'not-determined');});
+test('protect tenure',()=>assert.equal(compare({...base,current:{...current,status:'titular'}}).result,'protect-tenure'));
+test('unknown schedule, partial or multiple appointments, blocked review',()=>{for(const overlap of ['unverified','tight-transition'])assert.equal(compare({...base,overlap}).result,'insufficient-schedule');for(const conflictScope of ['partial','multiple','unknown'])assert.equal(compare({...base,conflictScope}).result,'manual-review');assert.equal(compare({...base,administrativeReview:'blocked'}).result,'administratively-blocked');});
+test('no overlap is not automatic eligibility',()=>assert.equal(compare({...base,overlap:'no-overlap'}).result,'accumulation-review'));
+test('lower load or different unit needs tradeoff',()=>{assert.equal(compare({...base,offer:{...offer,quantity:2}}).result,'tradeoff-review');assert.equal(compare({...base,offer:{...offer,kind:'cargo',quantity:1}}).quantityDelta,null);});
+test('missing end and stale offer never become recommendation',()=>{assert.equal(compare({...base,current:{...current,reportedEnd:null}}).result,'manual-review');assert.equal(compare({...base,offer:{...offer,reportedEnd:'2026-04-30'}}).result,'expired-or-stale');});
+test('strict dates and quantities',()=>{assert.throws(()=>compare({...base,asOf:'2026-02-30'}));assert.throws(()=>compare({...base,offer:{...offer,quantity:-1}}));assert.throws(()=>compare({...base,horizon:'2026-04-30'}));});

@@ -204,7 +204,7 @@ test('permanent favorites enabled after authenticated live QA',()=>{
 
 test('account clients use the secure session bearer rather than the user ID',()=>{
  assert.match(html,/window\.obtenerAuthBearer\(\)/);
- assert.equal((html.match(/getToken:\(\)=>[^\n]*\?bearer:null/g)||[]).length,2);
+ assert.equal((html.match(/getToken:\(\)=>[^\n]*\?bearer:null/g)||[]).length,3);
  assert.doesNotMatch(html,/getToken:\(\)=>[^\n]*\?obtenerToken\(\):null/);
 });
 
@@ -236,4 +236,15 @@ test('private nested regions are not page sections hidden by legacy navigation',
   assert.doesNotMatch(html,new RegExp('<section id="'+id+'"'));
  }
  assert.match(ui,/node\('div','apd-career-tools'\)/);
+});
+
+ test('career editor is gated and session-scoped without changing existing diary or favorites',()=>{
+ assert.equal((html.match(/id="apd-perfil-carrera"/g)||[]).length,1);
+ assert.match(html,/id="apd-perfil-carrera"[^>]*hidden/);
+ assert.match(html,/const accountCareerReleaseEnabled=false;/);
+ assert.match(html,/if\(accountCareerReleaseEnabled&&!careerClient&&!careerPending\)/);
+ assert.match(html,/epoch===careerEpoch&&careerCurrent\(\)\?bearer:null/);
+ assert.match(html,/resetCareer\(\);accountScheduleClient=null/);
+ assert.match(html,/const accountDiaryReleaseEnabled=true;/);
+ assert.match(html,/const accountFavoritesReleaseEnabled=true;/);
 });
