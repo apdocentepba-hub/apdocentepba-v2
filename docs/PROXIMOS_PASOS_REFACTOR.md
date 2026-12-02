@@ -127,3 +127,9 @@ No romper estas rutas ya usadas por frontend:
 - La prueba del editor de carrera recuperado sigue siendo independiente y aislada. **No se enlazó todavía al frontend publicado.** Que ambas suites pasen no equivale a probar el montaje integrado del nuevo editor dentro de la página real; esta limitación permanece como criterio de aceptación.
 - Siguiente control dentro del manifiesto: prueba acumulativa del montaje del editor en el contenedor existente `#apd-career-tools-host`, con feature flag inicialmente cerrada, permisos `COMPLETO`/`TRIAL_14D` comprobados desde backend y preservación del diario existente. Ejecutar en laboratorio y contrastar la versión viva inmediatamente antes de preparar un despliegue.
 - **Regla de liberación inalterada:** no fusionar, no migrar Supabase productivo y no cargar versiones Cloudflare/staging sin aprobación específica y rollback verificable. Cualquier deriva de versión activa, binding o ruta requiere reconstrucción y nuevas pruebas.
+
+
+### Continuidad 2026-12-02 — montaje de editor cerrado
+- CI 46996290859: 6/6 PASS en ad6189d5, antes del montaje.
+- Se recupera selectivamente el bootstrap de carrera del #361, sin recuperación FREE ni cambios comerciales, con bandera false, limpieza de sesión y CSS. Se mantiene el comparador actual sin proyección de carrera: siguiente etapa separada.
+- No merge, no despliegue, no migración. Las nuevas pruebas de montaje aún requieren CI y navegador con bandera de ensayo habilitada.

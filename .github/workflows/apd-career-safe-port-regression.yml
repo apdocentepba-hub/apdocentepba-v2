@@ -2,6 +2,9 @@ name: APD career safe port regression (no deploy)
 on:
   pull_request:
     paths:
+      - 'index.html'
+      - 'apd_comparador_panel.css'
+      - 'scripts/test-apd-comparador-ui-contract.mjs'
       - 'scripts/apd-career-account-core.mjs'
       - 'scripts/apd-career-account-storage.mjs'
       - 'scripts/build-apd-career-worker-candidate.mjs'
@@ -25,6 +28,9 @@ on:
     branches:
       - 'audit/continuidad-manifiesto-20261201'
     paths:
+      - 'index.html'
+      - 'apd_comparador_panel.css'
+      - 'scripts/test-apd-comparador-ui-contract.mjs'
       - 'scripts/apd-career-account-core.mjs'
       - 'scripts/apd-career-account-storage.mjs'
       - 'scripts/build-apd-career-worker-candidate.mjs'
