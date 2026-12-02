@@ -41,10 +41,13 @@ try{
  host.replaceChildren();token='A';
  const coordinator=createCareerPanelCoordinator();
  let modules=['M1-2','T1-1'];
- const plan={ok:true,access_active:true,subscription:{plan_code:'COMPLETO',status:'ACTIVE',source:'mercadopago_checkout',current_period_ends_at:new Date(Date.now()+86400000).toISOString()},plan:{code:'COMPLETO'}};
+ const plan={ok:true,access_active:true,subscription:{plan_code:'COMPLETO',status:'ACTIVE',source:'mercadopago_checkout',started_at:new Date(Date.now()-86400000).toISOString(),current_period_ends_at:new Date(Date.now()+86400000).toISOString()},plan:{code:'COMPLETO'}};
  const scheduleClient={peek:()=>({modules,revision:1})};
  const opts={enabled:true,host,plan,client,scheduleClient,isCurrent:()=>true};
  coordinator.sync({...opts,enabled:false});check(host.hidden&&!host.firstElementChild,'release gate closed');
+ coordinator.sync({...opts,plan:{...plan,subscription:{...plan.subscription,started_at:new Date(Date.now()+86400000).toISOString()}}});check(host.hidden&&!host.firstElementChild,'future subscription denied');
+ const missingStart={...plan,subscription:{...plan.subscription}};delete missingStart.subscription.started_at;
+ coordinator.sync({...opts,plan:missingStart});check(host.hidden&&!host.firstElementChild,'missing start denied');
  coordinator.sync(opts);await until(()=>status().includes('recuperada'));
  edit('14');const before=host.firstElementChild;
  modules=['M1-2','T1-1','T2-2'];coordinator.sync(opts);
