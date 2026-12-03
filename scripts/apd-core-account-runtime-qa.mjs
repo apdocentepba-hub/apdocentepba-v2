@@ -5,8 +5,9 @@ import {webcrypto,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {stageRegistrationResponse} from './apd-core-register-redaction.mjs';
+import {stageCoreLogout} from './apd-core-logout-stage.mjs';
 const pin='53207124e186821f42748701ab6fc6341d87a36c13ea5b1196ac5f9f5ebf7667';
-export async function verifyCoreAccountRuntime(source,expectedPin=pin){
+export async function verifyCoreAccountRuntime(source,expectedPin=pin,{logout=false}={}){
  assert.ok(createHash('sha256').update(source).digest('hex')===expectedPin,'Unreviewed candidate');
  const origin='https://fixture.invalid',key='synthetic-db-only';
  const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222222222';
@@ -18,7 +19,7 @@ export async function verifyCoreAccountRuntime(source,expectedPin=pin){
  const subscriptions=[A,B].map(user_id=>({id:randomUUID(),user_id,plan_code:'FREE',status:'ACTIVE',source:'apd_free_verified',started_at:past}));
  const catalog=[['FREE',0,0,1,1],['TRIAL_14D',0,14,5,10],['COMPLETO',2000,0,5,10]].map(([code,price_ars,trial_days,max_distritos,max_cargos])=>({code,nombre:code,price_ars,trial_days,max_distritos,max_cargos,is_active:true,public_visible:code!=='TRIAL_14D',feature_flags:{email:true,telegram:true,whatsapp:code!=='FREE'}}));
  const tables={users,sessions,user_preferences:preferences,user_subscriptions:subscriptions,subscription_plans:catalog,apd_commercial_release_control:[{enrollment_open:true}]};
- let externalBlocked=0,unexpected=0,writes=0;const unknownNames=new Set();let enrollment=true;
+ let externalBlocked=0,unexpected=0,writes=0;const unknownNames=new Set();let enrollment=true,failSessionPatch=false;
  const requests=[];
  const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json'}});
  const matches=(row,q)=>[...q].every(([k,v])=>{if(v.startsWith('eq.'))return String(row[k])===v.slice(3);if(v.startsWith('ilike.'))return String(row[k]||'').toLowerCase()===v.slice(6).toLowerCase();return true;});
@@ -54,7 +55,7 @@ export async function verifyCoreAccountRuntime(source,expectedPin=pin){
   if(method==='POST'||method==='PATCH'){
    writes++;
    const raw=JSON.parse(init.body),items=Array.isArray(raw)?raw:[raw];
-   if(method==='PATCH'){const found=rows.filter(r=>matches(r,u.searchParams));for(const row of found)Object.assign(row,raw);return json(found);}
+   if(method==='PATCH'){if(name==='sessions'&&failSessionPatch)return json({ok:false},503);const found=rows.filter(r=>matches(r,u.searchParams));for(const row of found)Object.assign(row,raw);return json(found);}
    const result=[];
    for(const item of items){
     if(name==='users'){if(users.some(x=>x.email===item.email))return json({code:'23505'},409);const row={...item,id:C};users.push(row);result.push(row);}
@@ -97,9 +98,32 @@ export async function verifyCoreAccountRuntime(source,expectedPin=pin){
  await check('registration grants current 14-day trial or verified free, never legacy 7-day',async()=>{assert.ok(registered);const rows=subscriptions.filter(r=>r.user_id===C);assert.ok(rows.length>0);assert.ok(rows.every(r=>['TRIAL_14D','FREE'].includes(r.plan_code)));});
  await check('registered account login issues working session',async()=>{assert.ok(registered);const r=await call('/api/login',{method:'POST',body:{email:reg.email,password:reg.password}});diagnostics.loginStatus=r.status;assert.equal(r.status,200);assert.ok(typeof r.data.session_token==='string'&&r.data.session_token.length>=32);const p=await call('/api/account/profile',{token:r.data.session_token});assert.equal(p.status,200);assert.equal(p.data.user.id,C);});
  await check('incorrect password denied',async()=>{const r=await call('/api/login',{method:'POST',body:{email:reg.email,password:'wrong-fixture-password'}});assert.ok([400,401,403].includes(r.status));assert.ok(!r.data?.session_token);});
+ if(logout){
+  await check('logout rejects anonymous and non-POST without writes',async()=>{const before=writes;assert.equal((await call('/api/account/logout',{method:'POST'})).status,401);assert.equal((await call('/api/account/logout',{token:'fixture-a'})).status,405);assert.equal(writes,before);});
+  await check('logout revokes only the current session and denies subsequent access',async()=>{
+   const first=await call('/api/login',{method:'POST',body:{email:reg.email,password:reg.password}});
+   const second=await call('/api/login',{method:'POST',body:{email:reg.email,password:reg.password}});
+   const t=first.data?.session_token,other=second.data?.session_token;
+   assert.ok(t&&other&&t!==other);
+   const result=await call('/api/account/logout',{method:'POST',token:t,body:{user_id:B}});
+   assert.equal(result.status,200);assert.equal(result.data.ok,true);
+   assert.equal(sessions.find(s=>s.token===t).activo,false);
+   assert.equal((await call('/api/account/profile',{token:t})).status,401);
+   assert.equal((await call('/api/account/profile',{token:other})).status,200);
+   assert.equal((await call('/api/account/profile',{token:'fixture-b'})).status,200);
+   assert.equal((await call('/api/account/logout',{method:'POST',token:t})).status,401);
+  });
+  await check('logout reports unconfirmed database failure without false success',async()=>{
+   failSessionPatch=true;try{
+    const r=await call('/api/account/logout',{method:'POST',token:'fixture-a'});
+    assert.equal(r.status,503);assert.equal(r.data.ok,false);
+    assert.equal(sessions.find(s=>s.token==='fixture-a').activo,true);
+   }finally{failSessionPatch=false;}
+  });
+ }
  return {passed:results.every(r=>r.pass)&&unexpected===0,results,diagnostics,unknownFixtureEndpoints:[...unknownNames],unexpectedFixtureRequests:unexpected,blockedExternalAttempts:externalBlocked,syntheticWrites:writes,productionWrites:0,externalNetwork:false,fullModuleExecuted:true,scheduledInvoked:false};
 }
 if(process.argv.length===3||process.argv.length===4){
- try{const input=readFileSync(process.argv[2],'utf8');let source=input,expected=pin;if(process.argv[3]==='--register-redacted'){const {candidate,...report}=stageRegistrationResponse(input);source=candidate;expected=report.candidateSha256;console.log('APD_CORE_REGISTER_REDACTION '+JSON.stringify(report));}else if(process.argv.length!==3)throw Error('Unknown QA option');const r=await verifyCoreAccountRuntime(source,expected);console.log('APD_CORE_RUNTIME '+JSON.stringify(r));if(!r.passed)process.exitCode=1;}
+ try{const input=readFileSync(process.argv[2],'utf8');let source=input,expected=pin;if(['--register-redacted','--logout'].includes(process.argv[3])){const {candidate,...report}=stageRegistrationResponse(input);source=candidate;expected=report.candidateSha256;console.log('APD_CORE_REGISTER_REDACTION '+JSON.stringify(report));}else if(process.argv.length!==3)throw Error('Unknown QA option');const logout=process.argv[3]==='--logout';if(logout){const {candidate,...report}=stageCoreLogout(source);source=candidate;expected=report.candidateSha256;console.log('APD_CORE_LOGOUT '+JSON.stringify(report));}const r=await verifyCoreAccountRuntime(source,expected,{logout});console.log('APD_CORE_RUNTIME '+JSON.stringify(r));if(!r.passed)process.exitCode=1;}
  catch{console.error('APD_CORE_RUNTIME_BLOCKED (sanitized)');process.exitCode=1;}
 }
