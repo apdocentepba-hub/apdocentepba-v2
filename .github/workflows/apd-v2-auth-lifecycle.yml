@@ -9,7 +9,7 @@ jobs:
   test:
     if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.ref == 'refs/heads/audit/v2-auth-lifecycle-20261202'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,6 +95,14 @@ jobs:
           set -euo pipefail
           node --check scripts/apd-auth-release-controller.mjs
           sudo unshare --net -- runuser -u "$(id -un)" -- env -i PATH="$PATH" "$(command -v node)" --test scripts/test-apd-auth-release-controller.mjs
+      - name: Install Wrangler for authorized staging
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Upload approved candidate with zero production traffic
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          APD_AUTH_STAGE_ONLY: '1'
+        run: node scripts/apd-auth-zero-traffic-stage.mjs
       - name: Remove temporary source
         if: always()
         run: rm -f tmp/auth-lifecycle/worker.mjs tmp/auth-lifecycle/candidate.mjs
