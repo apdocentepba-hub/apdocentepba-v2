@@ -1,0 +1,26 @@
+name: APD read-only active Worker attestation
+on:
+  push:
+    branches: ['audit/active-worker-20261202']
+    paths: ['.github/workflows/apd-active-worker-attestation-20261202.yml', 'scripts/verify-active-worker-20261202*.mjs']
+permissions:
+  contents: read
+jobs:
+  attest:
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.event_name == 'push' && github.ref == 'refs/heads/audit/active-worker-20261202'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run simulated contract regressions
+        run: node --check scripts/verify-active-worker-20261202.mjs && node --test scripts/verify-active-worker-20261202.test.mjs
+      - name: Verify deployed Worker using Cloudflare GET only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/verify-active-worker-20261202.mjs

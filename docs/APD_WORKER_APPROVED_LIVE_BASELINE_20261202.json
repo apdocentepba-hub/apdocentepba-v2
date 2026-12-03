@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "worker": "ancient-wildflower-cd37",
+  "active_version": "8dd0369a-b6bc-4924-952c-d82ceeb05af1",
+  "rollback_version": "0c83862f-ceaa-4436-a710-4c22d0ca65b4",
+  "production_traffic_percent": 100,
+  "module": {
+    "name": "worker-diary-candidate.js",
+    "bytes": 904105,
+    "sha256": "a8591683e867542d504c2e91243b036b3b0c886f9bb361fc23c1dd79ebf22c85"
+  },
+  "expected_binding_count": 29,
+  "approved_crons": [
+    "0 01 * * *",
+    "0 17 * * *",
+    "0 21 * * *",
+    "1-59/2 * * * *"
+  ],
+  "verified_utc": "2026-12-03T00:33:59.487Z",
+  "evidence": "https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47004303343",
+  "release_evidence": "https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/45873775386",
+  "scope": "metadata_and_hash_only",
+  "canonical_source_note": "Historical worker-live source remains unchanged and is not deployable. This attestation is not a source backup."
+}
