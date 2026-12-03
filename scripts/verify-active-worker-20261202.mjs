@@ -42,7 +42,13 @@ export function verifyCrons(data,expected){
  const rows=Array.isArray(data)?data:data?.schedules||data?.crons;
  assert.ok(Array.isArray(rows),'Missing schedules');
  const actual=rows.map(x=>typeof x==='string'?x:x.cron).sort();
- assert.ok(JSON.stringify(actual)===JSON.stringify([...expected].sort()),'Cron schedule mismatch');
+ const same=JSON.stringify(actual)===JSON.stringify([...expected].sort());
+ if(!same){
+  const valid=actual.length<=20&&actual.every(x=>typeof x==='string'&&x.length<=80&&/^[0-9* /,\-]+$/.test(x));
+  if(valid)console.log('APD_CRON_DRIFT '+JSON.stringify({actual,expected:[...expected].sort()}));
+  else console.log('APD_CRON_DRIFT unexpected schedule format (details suppressed)');
+ }
+ assert.ok(same,'Cron schedule mismatch');
  return actual.length;
 }
 export async function attest(read,{release=RELEASE}={}){
