@@ -8,7 +8,7 @@ export const RELEASE = Object.freeze({
   current: Object.freeze({id:'8dd0369a-b6bc-4924-952c-d82ceeb05af1',sha:'a8591683e867542d504c2e91243b036b3b0c886f9bb361fc23c1dd79ebf22c85',size:904105}),
   previous: Object.freeze({id:'0c83862f-ceaa-4436-a710-4c22d0ca65b4',sha:'c291a47c6bc58ed6b9f0510d4b443ce8be2efb11280a045763c75a2a62b28113',size:902914}),
   bindingCount:29,
-  crons:Object.freeze(['0 01 * * *','0 17 * * *','0 21 * * *','1-59/2 * * *'])
+  crons:Object.freeze(['0 01 * * *','0 17 * * *','0 21 * * *','1-59/2 * * * *'])
 });
 const hash=b=>createHash('sha256').update(b).digest('hex');
 export function activeVersion(data){
