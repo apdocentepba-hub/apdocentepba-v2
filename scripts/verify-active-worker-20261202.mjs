@@ -58,14 +58,19 @@ export async function attest(read,{release=RELEASE}={}){
 }
 async function main(){
  assert.ok(process.env.GITHUB_REPOSITORY==='apdocentepba-hub/apdocentepba-v2','Use authorized APD repository only');
- const token=process.env.CLOUDFLARE_API_TOKEN,account=process.env.CLOUDFLARE_ACCOUNT_ID;
- assert.ok(token && /^[a-f0-9]{32}$/i.test(account||''),'Existing authorized credentials required');
- const root='/accounts/'+account+'/workers/';
+ const token=process.env.CLOUDFLARE_API_TOKEN;
+ const configured=String(process.env.CLOUDFLARE_ACCOUNT_ID||'').trim();
+ assert.ok(token,'Cloudflare credential unavailable to this workflow');
  const get=async p=>{
   const r=await fetch('https://api.cloudflare.com/client/v4'+p,{method:'GET',headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(20000)});
   assert.ok(r.ok,'Cloudflare HTTP '+r.status);
   const j=await r.json();assert.ok(j.success===true,'Cloudflare request rejected');return j.result;
  };
+ const accounts=await get('/accounts?per_page=50');
+ assert.ok(Array.isArray(accounts),'Cloudflare account enumeration failed');
+ const account=configured|| (accounts.length===1?String(accounts[0]?.id||''):'');
+ assert.ok(/^[a-f0-9]{32}$/i.test(account)&&accounts.some(a=>a.id===account),'Cloudflare account not uniquely authorized');
+ const root='/accounts/'+account+'/workers/';
  const read=(kind,id)=>{
   if(kind==='deployments')return get(root+'scripts/'+RELEASE.worker+'/deployments');
   if(kind==='schedules')return get(root+'scripts/'+RELEASE.worker+'/schedules');
