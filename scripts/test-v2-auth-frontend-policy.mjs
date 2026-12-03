@@ -6,7 +6,7 @@ import test from 'node:test';
 const app=fs.readFileSync('app_v2.js','utf8'), profile=fs.readFileSync('account_profile_patch.js','utf8'),html=fs.readFileSync('index.html','utf8');
 function extract(s,start,end){const i=s.indexOf(start),j=s.indexOf(end,i+start.length);assert.ok(i>=0&&j>i,'Form source anchors changed');return s.slice(i,j);}
 const register=extract(app,'async function registrarDocente(e) {','async function loginPassword(e) {');
-const change=extract(profile,'  async function changePassword(ev) {','\n  async function ',);
+const change=extract(profile,'  async function changePassword(ev) {','\n  function marketingStatusText() {');
 const sample='a'.repeat(15);
 const cases=[['short','a'.repeat(14),false],['minimum',sample,true],['maximum','a'.repeat(128),true],['oversized','a'.repeat(129),false],['Unicode minimum','😀'.repeat(15),true],['Unicode short','😀'.repeat(14),false],['six characters','123456',false]];
 const evt={preventDefault(){},submitter:{disabled:false}};
