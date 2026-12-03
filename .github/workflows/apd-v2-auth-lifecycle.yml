@@ -2,7 +2,7 @@ name: APD v2 authentication lifecycle (offline fixture)
 on:
   push:
     branches: ['audit/v2-auth-lifecycle-20261202']
-    paths: ['scripts/test-v2-auth-lifecycle-live-bundle.mjs','scripts/build-v2-auth-hardening-candidate.mjs','scripts/test-v2-auth-frontend-policy.mjs','scripts/test-apd-worker-backup-drill.sh','scripts/apd-auth-release-controller.mjs','scripts/test-apd-auth-release-controller.mjs','app_v2.js','account_profile_patch.js','index.html','.github/workflows/apd-v2-auth-lifecycle.yml']
+    paths: ['scripts/test-v2-auth-lifecycle-live-bundle.mjs','scripts/build-v2-auth-hardening-candidate.mjs','scripts/test-v2-auth-frontend-policy.mjs','scripts/test-apd-worker-backup-drill.sh','scripts/apd-auth-staging-receipt.mjs','scripts/apd-auth-release-controller.mjs','scripts/test-apd-auth-release-controller.mjs','app_v2.js','account_profile_patch.js','index.html','.github/workflows/apd-v2-auth-lifecycle.yml']
 permissions:
   contents: read
 jobs:
@@ -44,6 +44,15 @@ jobs:
           assert.ok(meta.module==='worker-diary-candidate.js');
           assert.ok(activeVersion(await deployment())===RELEASE.current.id,'Concurrent deployment');
           fs.writeFileSync('tmp/auth-lifecycle/worker.mjs',Buffer.from(version.modules[0].content_base64,'base64'),{mode:0o600});
+          const {prepareStagingReceipt}=await import('./scripts/apd-auth-staging-receipt.mjs');
+          const read=(kind,id)=>{
+            if(kind==='deployments')return deployment();
+            if(kind==='schedules')return get(root+'scripts/'+RELEASE.worker+'/schedules');
+            if(kind==='version'&&[RELEASE.current.id,RELEASE.previous.id].includes(id))return get(root+'workers/'+RELEASE.worker+'/versions/'+id+'?include=modules');
+            throw Error('Unknown read operation');
+          };
+          const receipt=await prepareStagingReceipt(read);
+          console.log('APD_STAGING_READ_ONLY '+JSON.stringify(receipt));
           console.log('APD approved Worker loaded in runner only');
           NODE
       - name: Exercise hardened candidate with synthetic data and disabled networking
