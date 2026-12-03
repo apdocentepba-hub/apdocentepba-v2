@@ -801,8 +801,8 @@ async function registrarDocente(e) {
     return;
   }
 
-  if (!password || password.length < 6) {
-    showMsg("registro-msg", "La contraseña debe tener al menos 6 caracteres", "error");
+  if (!password || Array.from(password).length < 15 || Array.from(password).length > 128) {
+    showMsg("registro-msg", "La contraseña debe tener entre 15 y 128 caracteres", "error");
     return;
   }
 
