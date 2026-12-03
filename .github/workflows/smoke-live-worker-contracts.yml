@@ -17,6 +17,9 @@ on:
       - scripts/verify-apd-approved-worker-20261112.mjs
       - scripts/test-verify-apd-approved-worker-20261112.mjs
       - docs/APD_WORKER_APPROVED_LIVE_BASELINE_20261112.json
+      - docs/APD_WORKER_APPROVED_LIVE_BASELINE_20261202.json
+      - scripts/verify-active-worker-20261202.mjs
+      - scripts/verify-active-worker-20261202.test.mjs
       - scripts/test-live-manual-email-dedupe.mjs
       - scripts/test-live-offer-identity-bundle.mjs
       - scripts/test-live-email-observability.mjs
@@ -26,6 +29,7 @@ on:
   push:
     branches:
       - main
+      - audit/active-worker-20261202
     paths:
       - package.json
       - wrangler.toml
@@ -38,6 +42,9 @@ on:
       - scripts/verify-apd-approved-worker-20261112.mjs
       - scripts/test-verify-apd-approved-worker-20261112.mjs
       - docs/APD_WORKER_APPROVED_LIVE_BASELINE_20261112.json
+      - docs/APD_WORKER_APPROVED_LIVE_BASELINE_20261202.json
+      - scripts/verify-active-worker-20261202.mjs
+      - scripts/verify-active-worker-20261202.test.mjs
       - scripts/test-live-manual-email-dedupe.mjs
       - scripts/test-live-offer-identity-bundle.mjs
       - scripts/test-live-email-observability.mjs
@@ -114,6 +121,9 @@ jobs:
       - name: Reject changed pinned release and incomplete binding metadata
         run: node --test scripts/test-verify-apd-approved-worker-20261112.mjs
 
+      - name: Verify current approved release regression cases
+        run: node --test scripts/verify-active-worker-20261202.test.mjs
+
       - name: Download current active Worker bundle
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -153,6 +163,9 @@ jobs:
           ACTIVE=$(ROOT="$ROOT" node -e "const j=require('./'+process.env.ROOT+'/deployments.json');const d=j.result?.deployments?.[0];const traffic=(d?.versions||[]).filter(x=>Number(x.percentage)>0);if(traffic.length!==1||Number(traffic[0].percentage)!==100||!traffic[0].version_id){console.error('Expected one 100% traffic version; got '+JSON.stringify(traffic));process.exit(3)};process.stdout.write(traffic[0].version_id)")
           echo "ACTIVE_VERSION=${ACTIVE}" >> "$GITHUB_ENV"
           echo "Active production version: ${ACTIVE}"
+          if [ "$ACTIVE" = "8dd0369a-b6bc-4924-952c-d82ceeb05af1" ]; then
+            node scripts/verify-active-worker-20261202.mjs
+          fi
 
           curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/workers/workers/${WORKER_NAME}/versions/${ACTIVE}?include=modules" > "$ROOT/active.json"
@@ -169,8 +182,9 @@ jobs:
           // The account-home release used a new Wrangler bundle entrypoint.
           // Accept ONLY the exact approved version with that known module.
           if (r.main_module !== 'worker_hotfix.js') {
-            if (process.env.ACTIVE_VERSION !== '8d0d65d9-a338-45d2-b7e9-68879f35b6d8' ||
-                r.main_module !== 'worker-cors-candidate.js') {
+            const approved = (process.env.ACTIVE_VERSION === '8d0d65d9-a338-45d2-b7e9-68879f35b6d8' && r.main_module === 'worker-cors-candidate.js') ||
+              (process.env.ACTIVE_VERSION === '8dd0369a-b6bc-4924-952c-d82ceeb05af1' && r.main_module === 'worker-diary-candidate.js');
+            if (!approved) {
               throw new Error('Unapproved active Worker entrypoint/version combination');
             }
           }
@@ -187,6 +201,7 @@ jobs:
 
           const manifestModules = [];
           for (const m of modules) {
+            if (typeof m.name !== 'string' || !/^[a-zA-Z0-9_.-]+\.js$/.test(m.name) || m.name.includes('..')) throw new Error('Unsafe module filename');
             const content = Buffer.from(m.content_base64 || '', 'base64');
             fs.writeFileSync(path.join(root, m.name), content);
             manifestModules.push({
@@ -228,7 +243,21 @@ jobs:
         run: |
           set -euo pipefail
           ROOT=tmp/live-worker-contract-smoke
-          if [ "$ACTIVE_VERSION" = "8d0d65d9-a338-45d2-b7e9-68879f35b6d8" ]; then
+          if [ "$ACTIVE_VERSION" = "8dd0369a-b6bc-4924-952c-d82ceeb05af1" ]; then
+            ROOT="$ROOT" node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import {verifyKnownApprovedWorker} from './scripts/verify-apd-approved-worker-20261112.mjs';
+          import {RELEASE} from './scripts/verify-active-worker-20261202.mjs';
+          const pin = JSON.parse(fs.readFileSync('docs/APD_WORKER_APPROVED_LIVE_BASELINE_20261202.json','utf8'));
+          if (pin.active_version !== RELEASE.current.id || pin.module.sha256 !== RELEASE.current.sha || pin.module.bytes !== RELEASE.current.size || pin.expected_binding_count !== RELEASE.bindingCount || pin.module.name !== 'worker-diary-candidate.js') throw new Error('Inconsistent pinned release metadata');
+          const capture = JSON.parse(fs.readFileSync(path.join(process.env.ROOT,'manifest.json'),'utf8'));
+          const baseline = JSON.parse(fs.readFileSync(path.join(process.env.PRODUCTION_CANONICAL_DIR,'manifest.json'),'utf8'));
+          const bytes = fs.readFileSync(path.join(process.env.ROOT,pin.module.name));
+          const result = verifyKnownApprovedWorker(capture,baseline,bytes,pin);
+          console.log('APD_CURRENT_APPROVED_BUNDLE_VERIFIED '+JSON.stringify({version:result.version,bindings:result.bindings,sha256:result.sha256}));
+          NODE
+          elif [ "$ACTIVE_VERSION" = "8d0d65d9-a338-45d2-b7e9-68879f35b6d8" ]; then
             # The immutable, actively running release has a different module name
             # from the older canonical source. Verify its independently pinned
             # full SHA-256 and every binding. No fallback to a stale source.
