@@ -2,7 +2,7 @@ name: APD v2 authentication lifecycle (offline fixture)
 on:
   push:
     branches: ['audit/v2-auth-lifecycle-20261202']
-    paths: ['scripts/test-v2-auth-lifecycle-live-bundle.mjs','.github/workflows/apd-v2-auth-lifecycle.yml']
+    paths: ['scripts/test-v2-auth-lifecycle-live-bundle.mjs','scripts/build-v2-auth-hardening-candidate.mjs','.github/workflows/apd-v2-auth-lifecycle.yml']
 permissions:
   contents: read
 jobs:
@@ -46,11 +46,12 @@ jobs:
           fs.writeFileSync('tmp/auth-lifecycle/worker.mjs',Buffer.from(version.modules[0].content_base64,'base64'),{mode:0o600});
           console.log('APD approved Worker loaded in runner only');
           NODE
-      - name: Exercise Worker without credentials or network access
+      - name: Exercise hardened candidate with synthetic data and disabled networking
         run: |
           set -euo pipefail
+          node --check scripts/build-v2-auth-hardening-candidate.mjs
           node --check scripts/test-v2-auth-lifecycle-live-bundle.mjs
-          node --test scripts/test-v2-auth-lifecycle-live-bundle.mjs
+          sudo unshare --net -- runuser -u "$(id -un)" -- env -i PATH="$PATH" APD_AUTH_QA_MODE=candidate "$(command -v node)" --test scripts/test-v2-auth-lifecycle-live-bundle.mjs
       - name: Remove temporary source
         if: always()
         run: rm -f tmp/auth-lifecycle/worker.mjs
