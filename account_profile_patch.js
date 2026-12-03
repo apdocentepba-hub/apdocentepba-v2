@@ -167,10 +167,10 @@
           </div>
           ${state.passwordOpen ? `
             <form id="form-mi-password" style="display:grid;gap:12px;">
-              <p class="plan-note" style="margin:0;">La contraseña actual se valida en el servidor. La nueva debe tener al menos 6 caracteres.</p>
+              <p class="plan-note" style="margin:0;">La contraseña actual se valida en el servidor. La nueva debe tener entre 15 y 128 caracteres.</p>
               ${passwordField('mi-password-actual', 'Contraseña actual', 'Tu contraseña actual', 'current-password')}
               <div class="grid-2">
-                ${passwordField('mi-password-nueva', 'Nueva contraseña', 'Mínimo 6 caracteres', 'new-password')}
+                ${passwordField('mi-password-nueva', 'Nueva contraseña', 'Entre 15 y 128 caracteres', 'new-password')}
                 ${passwordField('mi-password-repetir', 'Repetir nueva contraseña', 'Repetí la nueva contraseña', 'new-password')}
               </div>
               <div class="form-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -262,7 +262,7 @@
     setMessage('password', 'Actualizando contraseña...', 'info');
 
     try {
-      if (newPassword.length < 6) throw new Error('La nueva contraseña debe tener al menos 6 caracteres');
+      if (Array.from(newPassword).length < 15 || Array.from(newPassword).length > 128) throw new Error('La nueva contraseña debe tener entre 15 y 128 caracteres');
       if (newPassword !== repeatPassword) throw new Error('La repetición no coincide con la nueva contraseña');
 
       await accountApi('/api/account/change-password', {
