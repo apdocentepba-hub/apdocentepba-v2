@@ -2,7 +2,7 @@ name: APD v2 authentication lifecycle (offline fixture)
 on:
   push:
     branches: ['audit/v2-auth-lifecycle-20261202']
-    paths: ['scripts/test-v2-auth-lifecycle-live-bundle.mjs','scripts/build-v2-auth-hardening-candidate.mjs','.github/workflows/apd-v2-auth-lifecycle.yml']
+    paths: ['scripts/test-v2-auth-lifecycle-live-bundle.mjs','scripts/build-v2-auth-hardening-candidate.mjs','scripts/test-v2-auth-frontend-policy.mjs','app_v2.js','account_profile_patch.js','index.html','.github/workflows/apd-v2-auth-lifecycle.yml']
 permissions:
   contents: read
 jobs:
@@ -52,6 +52,30 @@ jobs:
           node --check scripts/build-v2-auth-hardening-candidate.mjs
           node --check scripts/test-v2-auth-lifecycle-live-bundle.mjs
           sudo unshare --net -- runuser -u "$(id -un)" -- env -i PATH="$PATH" APD_AUTH_QA_MODE=candidate "$(command -v node)" --test scripts/test-v2-auth-lifecycle-live-bundle.mjs
+      - name: Verify frontend form boundary behavior and session regressions
+        run: |
+          set -euo pipefail
+          node --check app_v2.js
+          node --check account_profile_patch.js
+          node --test scripts/test-v2-auth-frontend-policy.mjs
+          node scripts/test-auth-session-regression.mjs
+      - name: Run unchanged alert and offer contracts on exact candidate
+        run: |
+          set -euo pipefail
+          umask 077
+          node --input-type=module - <<'NODE'
+          import fs from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {buildAuthHardening} from './scripts/build-v2-auth-hardening-candidate.mjs';
+          const candidate=buildAuthHardening(fs.readFileSync('tmp/auth-lifecycle/worker.mjs'));
+          const sha=createHash('sha256').update(candidate).digest('hex');
+          if(sha!=='6beef5dff9fbcda5769b2c533431d1780381b796492028540b396e36e04c231a')throw Error('Candidate drift');
+          fs.writeFileSync('tmp/auth-lifecycle/candidate.mjs',candidate,{mode:0o600});
+          NODE
+          node --check tmp/auth-lifecycle/candidate.mjs
+          for suite in test-live-email-cron-isolation test-live-email-observability test-live-manual-email-dedupe test-live-offer-identity-bundle; do
+            sudo unshare --net -- runuser -u "$(id -un)" -- env -i PATH="$PATH" "$(command -v node)" "scripts/$suite.mjs" tmp/auth-lifecycle/candidate.mjs
+          done
       - name: Remove temporary source
         if: always()
-        run: rm -f tmp/auth-lifecycle/worker.mjs
+        run: rm -f tmp/auth-lifecycle/worker.mjs tmp/auth-lifecycle/candidate.mjs
