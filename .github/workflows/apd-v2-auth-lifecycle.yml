@@ -2,7 +2,7 @@ name: APD v2 authentication lifecycle (offline fixture)
 on:
   push:
     branches: ['audit/v2-auth-lifecycle-20261202']
-    paths: ['scripts/test-v2-auth-lifecycle-live-bundle.mjs','scripts/build-v2-auth-hardening-candidate.mjs','scripts/test-v2-auth-frontend-policy.mjs','scripts/test-apd-worker-backup-drill.sh','app_v2.js','account_profile_patch.js','index.html','.github/workflows/apd-v2-auth-lifecycle.yml']
+    paths: ['scripts/test-v2-auth-lifecycle-live-bundle.mjs','scripts/build-v2-auth-hardening-candidate.mjs','scripts/test-v2-auth-frontend-policy.mjs','scripts/test-apd-worker-backup-drill.sh','scripts/apd-auth-release-controller.mjs','scripts/test-apd-auth-release-controller.mjs','app_v2.js','account_profile_patch.js','index.html','.github/workflows/apd-v2-auth-lifecycle.yml']
 permissions:
   contents: read
 jobs:
@@ -81,6 +81,11 @@ jobs:
           set -euo pipefail
           bash -n scripts/test-apd-worker-backup-drill.sh
           sudo unshare --net -- runuser -u "$(id -un)" -- env -i PATH="$PATH" bash scripts/test-apd-worker-backup-drill.sh tmp/auth-lifecycle/worker.mjs
+      - name: Simulate guarded promotion and rollback without network
+        run: |
+          set -euo pipefail
+          node --check scripts/apd-auth-release-controller.mjs
+          sudo unshare --net -- runuser -u "$(id -un)" -- env -i PATH="$PATH" "$(command -v node)" --test scripts/test-apd-auth-release-controller.mjs
       - name: Remove temporary source
         if: always()
         run: rm -f tmp/auth-lifecycle/worker.mjs tmp/auth-lifecycle/candidate.mjs
