@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import {webcrypto,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {stageRegistrationResponse} from './apd-core-register-redaction.mjs';
 const pin='53207124e186821f42748701ab6fc6341d87a36c13ea5b1196ac5f9f5ebf7667';
-export async function verifyCoreAccountRuntime(source){
- assert.ok(createHash('sha256').update(source).digest('hex')===pin,'Unreviewed candidate');
+export async function verifyCoreAccountRuntime(source,expectedPin=pin){
+ assert.ok(createHash('sha256').update(source).digest('hex')===expectedPin,'Unreviewed candidate');
  const origin='https://fixture.invalid',key='synthetic-db-only';
  const A='11111111-1111-4111-8111-111111111111',B='22222222-2222-4222-8222-222222222222';
  const C='33333333-3333-4333-8333-333333333333';
@@ -98,7 +99,7 @@ export async function verifyCoreAccountRuntime(source){
  await check('incorrect password denied',async()=>{const r=await call('/api/login',{method:'POST',body:{email:reg.email,password:'wrong-fixture-password'}});assert.ok([400,401,403].includes(r.status));assert.ok(!r.data?.session_token);});
  return {passed:results.every(r=>r.pass)&&unexpected===0,results,diagnostics,unknownFixtureEndpoints:[...unknownNames],unexpectedFixtureRequests:unexpected,blockedExternalAttempts:externalBlocked,syntheticWrites:writes,productionWrites:0,externalNetwork:false,fullModuleExecuted:true,scheduledInvoked:false};
 }
-if(process.argv.length===3){
- try{const r=await verifyCoreAccountRuntime(readFileSync(process.argv[2],'utf8'));console.log('APD_CORE_RUNTIME '+JSON.stringify(r));if(!r.passed)process.exitCode=1;}
+if(process.argv.length===3||process.argv.length===4){
+ try{const input=readFileSync(process.argv[2],'utf8');let source=input,expected=pin;if(process.argv[3]==='--register-redacted'){const {candidate,...report}=stageRegistrationResponse(input);source=candidate;expected=report.candidateSha256;console.log('APD_CORE_REGISTER_REDACTION '+JSON.stringify(report));}else if(process.argv.length!==3)throw Error('Unknown QA option');const r=await verifyCoreAccountRuntime(source,expected);console.log('APD_CORE_RUNTIME '+JSON.stringify(r));if(!r.passed)process.exitCode=1;}
  catch{console.error('APD_CORE_RUNTIME_BLOCKED (sanitized)');process.exitCode=1;}
 }
