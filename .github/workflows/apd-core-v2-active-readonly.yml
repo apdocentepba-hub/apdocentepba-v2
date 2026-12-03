@@ -10,20 +10,20 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.event_name == 'push' && github.ref == 'refs/heads/integration/apd-stabilization-offline-20261127' && github.event.before == 'a29b559117697e0810bc53b35ae292538f4fd006'
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.event_name == 'push' && github.ref == 'refs/heads/integration/apd-stabilization-offline-20261127' && github.event.before == 'b0e5e54b53ebbe6ade93d654d91fcb12adf0600c'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: a29b559117697e0810bc53b35ae292538f4fd006
+          ref: 82932dac183b988df0190811b07bb355fe790859
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Check pinned offline composer
         run: |
-          test "$(git rev-parse HEAD)" = 'a29b559117697e0810bc53b35ae292538f4fd006'
+          test "$(git rev-parse HEAD)" = '82932dac183b988df0190811b07bb355fe790859'
           node --test scripts/test-apd-core-v2-composition.mjs
       - name: Fetch and attest exact active source (GET only)
         env:
@@ -74,7 +74,7 @@ jobs:
           umask 077
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
-          import {readFileSync} from 'node:fs';
+          import {readFileSync,writeFileSync} from 'node:fs';
           import {join} from 'node:path';
           import {composeCoreV2} from './scripts/apd-core-v2-composition.mjs';
           try{
@@ -84,9 +84,12 @@ jobs:
             assert.ok(Buffer.from(source,'utf8').equals(bytes));
             const {candidate,...report}=composeCoreV2(source);
             assert.ok(report.mode==='previously_attested_active_bytes'&&report.approvedForDeploy===false);
+            writeFileSync(join(process.env.RUNNER_TEMP,'apd-v2-core-private','candidate.mjs'),candidate,{mode:0o600,flag:'wx'});
             console.log('APD_CORE_ACTIVE_COMPOSITION '+JSON.stringify(report));
           }catch{console.error('APD_CORE_ACTIVE_COMPOSITION_BLOCKED (sanitized)');process.exitCode=1;}
           NODE
+      - name: Full module account runtime on synthetic services only
+        run: node --experimental-vm-modules scripts/apd-core-account-runtime-qa.mjs "$RUNNER_TEMP/apd-v2-core-private/candidate.mjs"
       - name: Remove transient private source
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/apd-v2-core-private"
