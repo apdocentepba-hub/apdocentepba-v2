@@ -10,20 +10,20 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.event_name == 'push' && github.ref == 'refs/heads/integration/apd-stabilization-offline-20261127' && github.event.before == '33c41d499a3e5f9315bfd1318aa4c3c8e2f98163'
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.event_name == 'push' && github.ref == 'refs/heads/integration/apd-stabilization-offline-20261127' && github.event.before == 'f276ce7617af9ceda61257b52155cc80e5cd2db7'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c9fd0e4a1a5ac5cd1f0dbb53b83fa979a4418daa
+          ref: 2b02dc7f18d1a4c05e08329fbcdd51b7527bf3db
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Check pinned offline composer
         run: |
-          test "$(git rev-parse HEAD)" = 'c9fd0e4a1a5ac5cd1f0dbb53b83fa979a4418daa'
+          test "$(git rev-parse HEAD)" = '2b02dc7f18d1a4c05e08329fbcdd51b7527bf3db'
           node --test scripts/test-apd-core-v2-composition.mjs
       - name: Fetch and attest exact active source (GET only)
         env:
@@ -89,7 +89,7 @@ jobs:
           }catch{console.error('APD_CORE_ACTIVE_COMPOSITION_BLOCKED (sanitized)');process.exitCode=1;}
           NODE
       - name: Full module account runtime on synthetic services only
-        run: node --experimental-vm-modules scripts/apd-core-account-runtime-qa.mjs "$RUNNER_TEMP/apd-v2-core-private/candidate.mjs"
+        run: node --experimental-vm-modules scripts/apd-core-account-runtime-qa.mjs "$RUNNER_TEMP/apd-v2-core-private/candidate.mjs" --register-redacted
       - name: Remove transient private source
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/apd-v2-core-private"
