@@ -1,0 +1,92 @@
+name: APD V2 core active-source verification (GET only)
+on:
+  push:
+    branches: ['integration/apd-stabilization-offline-20261127']
+    paths: ['.github/workflows/apd-core-v2-active-readonly.yml']
+permissions:
+  contents: read
+concurrency:
+  group: apd-core-v2-readonly
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.event_name == 'push' && github.ref == 'refs/heads/integration/apd-stabilization-offline-20261127' && github.event.before == 'a29b559117697e0810bc53b35ae292538f4fd006'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a29b559117697e0810bc53b35ae292538f4fd006
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check pinned offline composer
+        run: |
+          test "$(git rev-parse HEAD)" = 'a29b559117697e0810bc53b35ae292538f4fd006'
+          node --test scripts/test-apd-core-v2-composition.mjs
+      - name: Fetch and attest exact active source (GET only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          umask 077
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {mkdirSync,writeFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          import {RELEASE,attest} from './scripts/verify-active-worker-20261202.mjs';
+          try{
+            const token=process.env.CLOUDFLARE_API_TOKEN;
+            assert.ok(token);
+            let gets=0;
+            const get=async p=>{
+              const r=await fetch('https://api.cloudflare.com/client/v4'+p,{method:'GET',headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(20000)});
+              gets++;assert.ok(r.ok);
+              const j=await r.json();assert.ok(j.success===true);return j.result;
+            };
+            const accounts=await get('/accounts?per_page=50');
+            assert.ok(Array.isArray(accounts));
+            const account=String(process.env.CLOUDFLARE_ACCOUNT_ID||'').trim()||(accounts.length===1?accounts[0].id:'');
+            assert.ok(/^[a-f0-9]{32}$/i.test(account)&&accounts.some(a=>a.id===account));
+            const root='/accounts/'+account+'/workers/';
+            let bytes;
+            const read=async(kind,id)=>{
+              if(kind==='deployments')return get(root+'scripts/'+RELEASE.worker+'/deployments');
+              if(kind==='schedules')return get(root+'scripts/'+RELEASE.worker+'/schedules');
+              if(kind==='version'&&[RELEASE.current.id,RELEASE.previous.id].includes(id)){
+                const result=await get(root+'workers/'+RELEASE.worker+'/versions/'+id+'?include=modules');
+                if(id===RELEASE.current.id)bytes=Buffer.from(result.modules[0].content_base64,'base64');
+                return result;
+              }
+              throw Error('Unapproved read');
+            };
+            const report=await attest(read);
+            assert.ok(bytes&&bytes.length===RELEASE.current.size);
+            const dir=join(process.env.RUNNER_TEMP,'apd-v2-core-private');
+            mkdirSync(dir,{mode:0o700});
+            writeFileSync(join(dir,'source.mjs'),bytes,{mode:0o600,flag:'wx'});
+            console.log('APD_CORE_ACTIVE_ATTEST '+JSON.stringify({...report,gets,writes:0}));
+          }catch{console.error('APD_CORE_ACTIVE_ATTEST_BLOCKED (sanitized)');process.exitCode=1;}
+          NODE
+      - name: Compose pinned source without Cloudflare credential
+        run: |
+          umask 077
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {join} from 'node:path';
+          import {composeCoreV2} from './scripts/apd-core-v2-composition.mjs';
+          try{
+            assert.ok(!process.env.CLOUDFLARE_API_TOKEN);
+            const bytes=readFileSync(join(process.env.RUNNER_TEMP,'apd-v2-core-private','source.mjs'));
+            const source=bytes.toString('utf8');
+            assert.ok(Buffer.from(source,'utf8').equals(bytes));
+            const {candidate,...report}=composeCoreV2(source);
+            assert.ok(report.mode==='previously_attested_active_bytes'&&report.approvedForDeploy===false);
+            console.log('APD_CORE_ACTIVE_COMPOSITION '+JSON.stringify(report));
+          }catch{console.error('APD_CORE_ACTIVE_COMPOSITION_BLOCKED (sanitized)');process.exitCode=1;}
+          NODE
+      - name: Remove transient private source
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/apd-v2-core-private"
