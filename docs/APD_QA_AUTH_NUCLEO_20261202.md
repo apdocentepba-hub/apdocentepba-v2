@@ -13,3 +13,11 @@
 - Revisar otros contratos del Worker sobre candidato y preservar integridad, binds y crons; obtener respaldo privado recuperable y plan de rollback. No exportar fuente del Worker ni secretos al repo público.
 - Prueba de preproducción autorizada con datos aislados; no activar en producción sin autorización. No usar cuentas reales en este ensayo.
 - Registro real, recuperación y cierre de sesión, consentimiento/verificación de correo, persistencia de preferencias, vigencia de ofertas y entrega de alertas siguen pendientes. 
+
+## Ampliación de QA de frontend y regresiones
+- Commit ensayado dab7ae6fcdb729415df07b4065fef16b46f6db99; Actions 47007627670, job 143916900698, SUCCESS.
+- Backend: 16/16 subpruebas (17 incluyendo padre), candidato SHA-256 sin cambios 6beef5dff9fbcda5769b2c533431d1780381b796492028540b396e36e04c231a.
+- Frontend: 16/16 pruebas con DOM y HTTP sintéticos, registro y cambio de clave en límites 14/15/128/129, Unicode, confirmación de clave y revisiones de caché. Revisión 20261202-auth-policy.
+- Contrato de sesión frontend y cuatro contratos existentes del candidato: aislamiento cron, observabilidad, deduplicación manual e identidad de ofertas: PASS.
+- Se conservó el tratamiento histórico de espacios en formularios; no se cambió el ingreso ni se introdujo normalización nueva. Revisar consistencia de espacios para futuras mejoras, sin invalidar claves existentes.
+- El código probado no se ha fusionado ni desplegado. No se usó Mi PC ni Nexo. Próximos requisitos: respaldo privado restaurable, preparación de despliegue con reversión y aprobación; QA real con cuenta autorizada.
