@@ -1,0 +1,56 @@
+name: APD v2 authentication lifecycle (offline fixture)
+on:
+  push:
+    branches: ['audit/v2-auth-lifecycle-20261202']
+    paths: ['scripts/test-v2-auth-lifecycle-live-bundle.mjs','.github/workflows/apd-v2-auth-lifecycle.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.ref == 'refs/heads/audit/v2-auth-lifecycle-20261202'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Retrieve only the approved bundle into temporary runner storage
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p tmp/auth-lifecycle
+          node --input-type=module - <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import {RELEASE,activeVersion,verifyVersion} from './scripts/verify-active-worker-20261202.mjs';
+          const token=process.env.CLOUDFLARE_API_TOKEN;
+          assert.ok(token,'Credential unavailable');
+          const get=async p=>{const r=await fetch('https://api.cloudflare.com/client/v4'+p,{method:'GET',headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(20000)});assert.ok(r.ok,'Cloudflare HTTP '+r.status);const j=await r.json();assert.ok(j.success===true);return j.result;};
+          const accounts=await get('/accounts?per_page=50');
+          const configured=String(process.env.CLOUDFLARE_ACCOUNT_ID||'').trim();
+          const account=configured||(accounts.length===1?accounts[0].id:'');
+          assert.ok(/^[a-f0-9]{32}$/i.test(account)&&accounts.some(a=>a.id===account),'Account selection failed');
+          const root='/accounts/'+account+'/workers/';
+          const deployment=()=>get(root+'scripts/'+RELEASE.worker+'/deployments');
+          assert.ok(activeVersion(await deployment())===RELEASE.current.id,'Unapproved deployment');
+          const version=await get(root+'workers/'+RELEASE.worker+'/versions/'+RELEASE.current.id+'?include=modules');
+          const meta=verifyVersion(version,RELEASE.current,RELEASE.bindingCount);
+          assert.ok(meta.module==='worker-diary-candidate.js');
+          assert.ok(activeVersion(await deployment())===RELEASE.current.id,'Concurrent deployment');
+          fs.writeFileSync('tmp/auth-lifecycle/worker.mjs',Buffer.from(version.modules[0].content_base64,'base64'),{mode:0o600});
+          console.log('APD approved Worker loaded in runner only');
+          NODE
+      - name: Exercise Worker without credentials or network access
+        run: |
+          set -euo pipefail
+          node --check scripts/test-v2-auth-lifecycle-live-bundle.mjs
+          node --test scripts/test-v2-auth-lifecycle-live-bundle.mjs
+      - name: Remove temporary source
+        if: always()
+        run: rm -f tmp/auth-lifecycle/worker.mjs
