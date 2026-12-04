@@ -26,10 +26,21 @@ function isStartCommand(text) {
 
 async function suppressLegacyTelegramLink(response) {
   const body=await response.clone().json().catch(()=>null);
-  if(!body||typeof body!=='object'||Array.isArray(body)||!Object.hasOwn(body,'bot_link'))return response;
+  if(!body||typeof body!=='object'||Array.isArray(body))return response;
+  let changed=false;
   const safe={...body};
-  delete safe.bot_link;
-  safe.link_endpoint='/api/telegram/link';
+  if(Object.hasOwn(safe,'bot_link')) {
+    delete safe.bot_link;
+    safe.link_endpoint='/api/telegram/link';
+    changed=true;
+  }
+  if(safe.state&&typeof safe.state==='object'&&Object.hasOwn(safe.state,'bot_link')) {
+    safe.state={...safe.state};
+    delete safe.state.bot_link;
+    safe.state.link_endpoint='/api/telegram/link';
+    changed=true;
+  }
+  if(!changed)return response;
   const headers=new Headers(response.headers);
   headers.set('Cache-Control','private, no-store');
   return new Response(JSON.stringify(safe),{
@@ -40,41 +51,60 @@ async function suppressLegacyTelegramLink(response) {
 }
 
 /**
- * Builds an isolated fetch adapter for a proposed Telegram integration.
- * The caller must supply an active-session authenticator and a service-role
- * RPC adapter. This factory does not contact external services by itself.
+ * Builds an isolated fetch adapter. The application wrapper must provide
+ * strict session auth, the entitlement status, and an allowlisted backend RPC.
+ * A consumed opaque token is translated internally to the legacy UUID command
+ * only for baseWorker so the existing KV state write continues to work.
  */
 export function buildApdTelegramSecureLinkCandidate({
   baseFetch,
   authenticate,
   rpc,
+  getTelegramStatus,
   botUsername,
   getWebhookSecret,
   crypto=globalThis.crypto
 }) {
   if(typeof baseFetch!=='function'||typeof authenticate!=='function'||
-     typeof rpc!=='function'||!botUsername||typeof getWebhookSecret!=='function') {
-    throw new TypeError('Telegram candidate requires baseFetch, session auth, RPC, bot name and secret resolver');
+     typeof rpc!=='function'||typeof getTelegramStatus!=='function'||
+     !botUsername||typeof getWebhookSecret!=='function') {
+    throw new TypeError('Telegram candidate requires base fetch, strict session auth, entitlement, RPC, bot name and secret resolver');
   }
 
   return {
     fetch:async(request,env,ctx)=>{
       const url=new URL(request.url);
       if(url.pathname==='/api/telegram/status'&&request.method==='GET') {
-        return await suppressLegacyTelegramLink(await baseFetch(request,env,ctx));
+        try { return await suppressLegacyTelegramLink(await baseFetch(request,env,ctx)); }
+        catch { return responseFor({status:503,body:{ok:false,error:'status_unavailable'}}); }
       }
 
       if(url.pathname==='/api/telegram/link') {
         if(request.method==='OPTIONS')return new Response(null,{status:204,headers:corsHeaders()});
         if(request.method!=='POST')return responseFor({status:405,body:{ok:false,error:'method_not_allowed'}});
-        const result=await issueTelegramLink({
-          request,
-          authenticate:req=>authenticate(req,env),
-          rpc:(name,args)=>rpc(name,args,env),
-          botUsername:typeof botUsername==='function'?botUsername(env):botUsername,
-          crypto
-        });
-        return responseFor(result);
+        try {
+          const user=await authenticate(request,env);
+          if(!user||!uuidPattern.test(String(user.id||''))||user.activo!==true) {
+            return responseFor({status:401,body:{ok:false,error:'unauthorized'}});
+          }
+          const status=await getTelegramStatus(request,env,ctx);
+          if(status?.status!==200) {
+            return responseFor({status:503,body:{ok:false,error:'telegram_status_unavailable'}});
+          }
+          if(status?.body?.allowed_by_plan!==true) {
+            return responseFor({status:403,body:{ok:false,error:'telegram_not_allowed_by_plan'}});
+          }
+          const result=await issueTelegramLink({
+            request,
+            authenticate:async()=>user,
+            rpc:(name,args)=>rpc(name,args,env),
+            botUsername:typeof botUsername==='function'?botUsername(env):botUsername,
+            crypto
+          });
+          return responseFor(result);
+        } catch {
+          return responseFor({status:503,body:{ok:false,error:'telegram_link_unavailable'}});
+        }
       }
 
       if(url.pathname==='/api/telegram/webhook'&&request.method==='POST') {
@@ -84,14 +114,27 @@ export function buildApdTelegramSecureLinkCandidate({
 
         const text=update?.message?.text;
         if(isStartCommand(text)) {
-          const configuredSecret=getWebhookSecret(env);
-          const result=await consumeTelegramLink({
-            request,
-            configuredSecret,
-            rpc:(name,args)=>rpc(name,args,env),
-            crypto
-          });
-          return responseFor(result);
+          try {
+            const result=await consumeTelegramLink({
+              request:request.clone(),
+              configuredSecret:getWebhookSecret(env),
+              rpc:(name,args)=>rpc(name,args,env),
+              crypto
+            });
+            if(result.status!==200||!result.verifiedUserId)return responseFor(result);
+            const internalUpdate={
+              ...update,
+              message:{...update.message,text:'/start '+result.verifiedUserId}
+            };
+            const internalRequest=new Request(request.url,{
+              method:'POST',
+              headers:request.headers,
+              body:JSON.stringify(internalUpdate)
+            });
+            return await suppressLegacyTelegramLink(await baseFetch(internalRequest,env,ctx));
+          } catch {
+            return responseFor({status:503,body:{ok:false,error:'telegram_link_unavailable'}});
+          }
         }
       }
 
