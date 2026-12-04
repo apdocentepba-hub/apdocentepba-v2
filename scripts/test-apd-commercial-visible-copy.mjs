@@ -22,6 +22,7 @@ test('legacy plan labels are not presented as current commercial copy', () => {
   assert.doesNotMatch(home, /comparador Insigne/i);
   assert.doesNotMatch(channels, /Incluido en Insigne|if\s*\(pidHint\s*&&\s*!\/Insigne/i);
   assert.match(app, /Acceso heredado\. Los límites y canales habilitados/);
+  assert.ok(app.includes('const channelCode = ["INSIGNE","INSIGNE_ANUAL","SIGNATURE","SIGNATURE_ANUAL"].includes(code) ? "COMPLETO" : code;'));
 });
 
 test('channel presentation does not grant access based on legacy plan text in the DOM', () => {
