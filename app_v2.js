@@ -470,6 +470,16 @@ function showMsg(id, texto, tipo = "info") {
   el.className = `msg msg-${tipo}`;
 }
 
+function showAuthValidation(inputId, texto, messageId) {
+  const input = document.getElementById(inputId);
+  if (input) {
+    input.setAttribute("aria-invalid", "true");
+    input.focus();
+  }
+  showMsg(messageId, texto, "error");
+}
+window.showAuthValidation = showAuthValidation;
+
 function authMsgTarget() {
   const registroVisible = !document.getElementById("registro")?.classList.contains("hidden");
   return registroVisible ? "registro-msg" : "login-msg";
@@ -819,22 +829,22 @@ async function registrarDocente(e) {
   const password = val("reg-password").trim();
 
   if (!nombre) {
-    showMsg("registro-msg", "Ingresá el nombre", "error");
+    showAuthValidation("reg-nombre", "Ingresá el nombre", "registro-msg");
     return;
   }
 
   if (!apellido) {
-    showMsg("registro-msg", "Ingresá el apellido", "error");
+    showAuthValidation("reg-apellido", "Ingresá el apellido", "registro-msg");
     return;
   }
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    showMsg("registro-msg", "Ingresá un email válido", "error");
+    showAuthValidation("reg-email", "Ingresá un email válido", "registro-msg");
     return;
   }
 
   if (!password || password.length < 6) {
-    showMsg("registro-msg", "La contraseña debe tener al menos 6 caracteres", "error");
+    showAuthValidation("reg-password", "La contraseña debe tener al menos 6 caracteres", "registro-msg");
     return;
   }
 
@@ -876,7 +886,7 @@ async function registrarDocente(e) {
     console.error("Error registro:", err);
     showMsg("registro-msg", err?.message || "Error al registrar", "error");
   } finally {
-    btnLoad(btn, null);
+    btnRestore(btn);
   }
 }
 
@@ -2959,6 +2969,8 @@ function initPwToggles() {
       const show = target.type === "password";
       target.type = show ? "text" : "password";
       btn.textContent = show ? "🙈" : "👁";
+      btn.setAttribute("aria-label", show ? "Ocultar contraseña" : "Mostrar contraseña");
+      btn.setAttribute("aria-pressed", String(show));
     });
   });
 }
@@ -2966,6 +2978,11 @@ function initPwToggles() {
 document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("form-registro")?.addEventListener("submit", registrarDocente);
   document.getElementById("form-login")?.addEventListener("submit", loginPassword);
+  document.querySelectorAll("#form-login input, #form-registro input").forEach(input => {
+    const clearInvalid = () => input.removeAttribute("aria-invalid");
+    input.addEventListener("input", clearInvalid);
+    input.addEventListener("change", clearInvalid);
+  });
   document.getElementById("form-preferencias")?.addEventListener("submit", guardarPreferencias);
 
   document.getElementById("btn-logout")?.addEventListener("click", logout);

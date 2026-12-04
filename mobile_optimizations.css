@@ -171,7 +171,8 @@ button,input,select,textarea{touch-action:manipulation}
   #login form,#registro form,#login .form-card-hdr,#registro .form-card-hdr{padding-left:18px!important;padding-right:18px!important}
   .grid-2{grid-template-columns:1fr!important}
   #login input,#registro input{height:46px!important}
-  .pw-toggle{height:46px!important}
+  .pw-toggle{min-width:46px!important;min-height:46px!important;height:46px!important;display:inline-flex!important;align-items:center;justify-content:center;right:0!important}
+  .pw-toggle:focus-visible{outline:3px solid var(--azul);outline-offset:2px;opacity:1;border-radius:8px}
   .apd-next-tools{padding:22px!important;border-radius:20px!important}
   .apd-next-tools:after{display:none!important}
   .apd-next-tools h3{font-size:24px!important}

@@ -72,10 +72,45 @@
   window.getAdminToken = getAuthBearer;
 
   const originalLogout = window.logout;
+  const logoutPending = new Map();
   if (typeof originalLogout === 'function') {
     window.logout = function patchedLogout(...args) {
+      const bearer = getAuthBearer();
       clearAuthSession();
-      return originalLogout.apply(this, args);
+      originalLogout.apply(this, args);
+      if (!bearer) return Promise.resolve({ local: true, remote: false, reason: 'no_session' });
+      if (logoutPending.has(bearer)) return logoutPending.get(bearer);
+      const revoke = (async () => {
+        let confirmed = false;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {
+          const res = await fetch(WORKER_URL + '/api/account/logout', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + bearer },
+            signal: controller.signal,
+            cache: 'no-store',
+            redirect: 'error',
+            credentials: 'omit'
+          });
+          const data = await res.json().catch(() => null);
+          confirmed = res.ok && data?.ok === true;
+        } catch {
+          // Never log bearer or response; local logout has already completed.
+        } finally {
+          clearTimeout(timeout);
+          logoutPending.delete(bearer);
+        }
+        if (!confirmed && !getSessionToken() && !getUserToken()) {
+          if (typeof window.mostrarSeccion === 'function') window.mostrarSeccion('login');
+          if (typeof window.showMsg === 'function') {
+            window.showMsg('login-msg', 'Cerraste la sesión en este navegador, pero no se pudo confirmar su revocación en el servidor.', 'info');
+          }
+        }
+        return { local: true, remote: confirmed };
+      })();
+      logoutPending.set(bearer, revoke);
+      return revoke;
     };
   }
 
@@ -158,6 +193,21 @@
     event.stopImmediatePropagation();
 
     const form = event.currentTarget;
+    const emailInput = document.getElementById('login-email');
+    const email = String(emailInput?.value || '').trim();
+    const passwordInput = document.getElementById('login-password');
+    if (!email) {
+      window.showAuthValidation?.('login-email', 'Ingresá tu email', 'login-msg');
+      return;
+    }
+    if (emailInput && !emailInput.checkValidity()) {
+      window.showAuthValidation?.('login-email', 'Ingresá un email válido', 'login-msg');
+      return;
+    }
+    if (!passwordInput || passwordInput.value.length === 0) {
+      window.showAuthValidation?.('login-password', 'Ingresá tu contraseña', 'login-msg');
+      return;
+    }
     const btn = event.submitter || form.querySelector("button[type='submit']");
     if (typeof window.btnLoad === 'function') window.btnLoad(btn, 'Ingresando...');
     if (typeof window.showMsg === 'function') window.showMsg('login-msg', 'Verificando credenciales...', 'info');
