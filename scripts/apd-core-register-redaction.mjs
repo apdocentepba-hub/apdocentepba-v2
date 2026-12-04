@@ -4,9 +4,9 @@ import {createHash} from 'node:crypto';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
 import {routeDispatchInventory} from './apd-worker-active-preflight.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
-const approved='53207124e186821f42748701ab6fc6341d87a36c13ea5b1196ac5f9f5ebf7667';
+const approved=new Set(['53207124e186821f42748701ab6fc6341d87a36c13ea5b1196ac5f9f5ebf7667','086fe9e51fe94c4105eec49b5ec0616aa98d252e7c36f7899c20110d5849bb2e']);
 export function stageRegistrationResponse(source){
- assert.ok(sha(source)===approved,'Unknown input fingerprint');
+ const inputSha256=sha(source);\n assert.ok(approved.has(inputSha256),'Unknown input fingerprint');
  const anchor='async function handleRegister(body, env) {';
  assert.ok(source.split(anchor).length===2,'Unknown registration handler');
  const start=source.indexOf(anchor),end=source.indexOf('\n__name(handleRegister,',start);
@@ -21,5 +21,5 @@ export function stageRegistrationResponse(source){
  assert.ok(candidate.replace(next,()=>old)===source,'Unrelated bytes changed');
  assert.ok(JSON.stringify([...routeDispatchInventory(candidate)])===JSON.stringify([...routeDispatchInventory(source)]),'Route inventory drift');
  verifyTrialCandidateSyntax(candidate);
- return {candidate,inputSha256:approved,candidateSha256:sha(candidate),approvedForDeploy:false,sourceExported:false};
+ return {candidate,inputSha256,candidateSha256:sha(candidate),approvedForDeploy:false,sourceExported:false};
 }
