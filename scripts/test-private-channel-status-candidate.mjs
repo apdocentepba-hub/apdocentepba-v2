@@ -81,6 +81,39 @@ for(const kind of ['telegram','whatsapp']){
  });
 }
 
+function testSendHarness(role){
+ const calls={user:0,sends:0,logs:0};
+ const scope={
+  Request,Response,json:(data,status=200)=>new Response(JSON.stringify(data),{status}),
+  getSessionUserByBearer:async()=>role==='none'?null:{id:'admin',es_admin:role==='admin'},
+  obtenerUsuario:async()=>{calls.user++;return {id:'target',celular:'+541155555555'};},
+  whatsappTestDestinations:()=>['541155555555'],
+  parseWhatsAppBodyParameters:()=>[],
+  buildWhatsAppTemplatePayload:()=>({}),
+  sendWhatsAppTemplate:async()=>{calls.sends++;return {response:{ok:true},data:{messages:[{id:'wamid.test'}]}};},
+  supabaseInsert:async()=>{calls.logs++;return true;},
+  maskPhone:()=>'+54*****5555',
+ };
+ const run=vm.runInNewContext(handler(candidate,'handleWhatsAppTestSend')+'\\nhandleWhatsAppTestSend',scope);
+ return {calls,run:()=>run(new Request('https://example.invalid/api/whatsapp/test-send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:'target',phone:'+541155555555'})}),{WHATSAPP_PHONE_NUMBER_ID:'id',WHATSAPP_ACCESS_TOKEN:'token',WHATSAPP_TEMPLATE_ALERTA:'alerta'})};
+}
+test('WhatsApp test-send requires a session and admin privileges before provider access',async()=>{
+ for(const [role,status] of [['none',401],['user',403]]){
+  const h=testSendHarness(role),r=await h.run();
+  assert.equal(r.status,status);
+  assert.equal(h.calls.user,0);
+  assert.equal(h.calls.sends,0);
+ }
+});
+test('admin WhatsApp test-send masks destination and omits raw provider response',async()=>{
+ const h=testSendHarness('admin'),r=await h.run(),body=await r.json();
+ assert.equal(r.status,200);
+ assert.equal(h.calls.sends,1);
+ assert.equal(body.destination_masked,'+54*****5555');
+ assert.equal(body.destination,undefined);
+ assert.equal(body.provider_response,undefined);
+});
+
 function sweepHarness({expired=true,dbFails=false,configured=true}={}){
  const sent=[],lookups=[];
  const env=configured?{
