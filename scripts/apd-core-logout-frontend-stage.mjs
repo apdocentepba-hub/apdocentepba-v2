@@ -4,10 +4,10 @@ import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 const gitBlob=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
 const baseline={source:'96709cf45712fa5378e3040c3a490df74ccc9d74',index:'adc7b86bb9fd06f75a2befb5d75af64199a06393'};
-const integrated={source:'6152e6ef386a6dc75d6a0c2dfb77d1f38e6cef52',index:'0fa8ccd7ad349ec4c9cde1a733cdc874b6ab5946'};
+const integrated={source:'6152e6ef386a6dc75d6a0c2dfb77d1f38e6cef52',indexes:['0fa8ccd7ad349ec4c9cde1a733cdc874b6ab5946','7a59f80aa2f8ea6f125b7decab2e187f9780a2d5']};
 export function stageCoreLogoutFrontend(source,index){
  const sourceBlob=gitBlob(source),indexBlob=gitBlob(index);
- if(sourceBlob===integrated.source&&indexBlob===integrated.index){
+ if(sourceBlob===integrated.source&&integrated.indexes.includes(indexBlob)){
   for(const anchor of [
    'const logoutPending = new Map();',
    "const bearer = getAuthBearer();",
