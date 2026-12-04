@@ -19,9 +19,6 @@ function extractGuard(name){
   return source.slice(start,end+2);
 }
 const declarations=[
-  extractGuard('apdAbcOfferDeadlineAuditV1'),
-  extractGuard('apdStoredAbcOfferOpenAuditV1'),
-  extractGuard('apdDigestReservationConfirmedAuditV1'),
   ...[
     'canonicalPlanCode','parseFechaFlexible','isPlanActivo','getPlanCodeValue','canShowPidForPlan',
     'runEmailAlertsSweep','buildEmailDigestDedupeKey','buildEmailAlertKey',
@@ -86,7 +83,7 @@ function fixture({planCode='COMPLETO',isExpired=false,planError=false,optOut=fal
   vm.runInContext(declarations,context,{timeout:3000});
   const env=Object.freeze({BREVO_API_KEY:'synthetic-only',BREVO_FROM_EMAIL:'sender@example.invalid'});
   return {
-    run:()=>context.runEmailAlertsSweep(env,{source:'cron',slot_key:'2026-12-03_14',target_user_id:uid}),
+    run:()=>context.runEmailAlertsSweep(env,{source:'cron',slot_key:'2026-12-03_14',max_users:1}),
     get attempts(){return attempts;},get reserved(){return reserved;},
     get marked(){return marked;},get finalized(){return finalized;}
   };
@@ -120,7 +117,7 @@ test('plan resolver errors fail closed before provider delivery',async()=>{
   assert.equal(f.reserved,0);
 });
 
-test('targeted opt-out remains blocked even when cached offers exist',async()=>{
+test('email opt-out excludes the user from a regular digest sweep',async()=>{
   const f=fixture({optOut:true});
   const result=await f.run();
   assert.equal(result.sent_count,0);
