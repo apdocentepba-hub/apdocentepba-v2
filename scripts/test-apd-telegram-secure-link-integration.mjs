@@ -51,7 +51,7 @@ function fixture(baseFetchOverride) {
   };
   const baseCalls=[];
   const candidate=buildApdTelegramSecureLinkCandidate({
-    baseFetch:baseFetchOverride||async(request)=>{baseCalls.push(request.url);return new Response('delegated',{status:202});},
+    baseFetch:baseFetchOverride||(async(request)=>{baseCalls.push(request.url);return new Response('delegated',{status:202});}),
     authenticate:async(request)=>request.headers.get('Authorization')==='Bearer fixture-session'?user:null,
     rpc,
     botUsername:'fixture_bot',
