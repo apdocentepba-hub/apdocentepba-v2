@@ -23,6 +23,12 @@ Rama agregadora descartable basada en `integration/apd-stabilization-offline-202
 - Worker histórico: `apd-worker-composition --snapshot-only` PASS en 3 etapas, source SHA `335a62e1ab6127cf50b38000845766c7d7d5e2c314e2e002e996e41ace146a9c`, output `18e7c44e9f8cf03d0775fc59fd74c26a253063499ea82dc291cc16120665be18`. El snapshot no incluye las rutas schedule/diary del runtime actual; no es un candidato desplegable ni el Worker activo.
 - Los push-run lookups consultados para las ramas lab devolvieron cero Actions hosted.
 
+## Port de UI Telegram segura — 04/12/2026
+
+- Se portó desde `lab/alertasapd-telegram-port-20261204` (base `4bebebc80abce4d1872fc4f4a4b1af0cd014f951`, HEAD del especialista `b2868bf7a758d88d913bd305f2f6c8ff3716e627`) el cambio acotado a `telegram_feature_patch.js`, `telegram_live_refresh_patch.js`, `index.html` (dos cache-busts) y `scripts/test-apd-telegram-link-ui-contract.mjs`. La comparación de origen confirmó solo esos cuatro paths; el agregado conserva intacto el resto del frontend.
+- Si el status anuncia exactamente `/api/telegram/link`, la UI solicita POST con sesión, valida HTTPS, host/path del bot, token de inicio de 43 caracteres y expiración de 300 segundos. El refresh conserva el mismo renderer. El Worker activo mantiene su fallback existente mientras no anuncie el endpoint.
+- El especialista obtuvo 9/9 checks estáticos V8 y parseo de ambos patches. El harness Node quedó integrado pero todavía no se ejecutó en el agregado exacto; no hubo navegador ni llamada live.
+
 ## Pendientes que bloquean el cierre V2
 
 - El módulo/hash exacto del Worker activo sigue sin source exportado. Para `ayegrz@gmail.com`, correlacionar selector por cuenta y eventos de Brevo; la falta de fila no confirma intento ni entrega. Las rutas de diagnóstico email y su corrección se verificaron solo sobre el snapshot candidato, no se atribuyen al Worker desplegado.
