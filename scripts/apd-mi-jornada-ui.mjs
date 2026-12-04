@@ -116,9 +116,9 @@ export function createPrivatePlannerForm({onChanged}={}){
  // The public comparison remains compact; users open this optional editor explicitly.
  details.open=false;
  const summary=element('summary','apd-work-summary',
-  saved.jobs.length?'Mis jornadas · '+saved.jobs.length+' guardadas (Insigne)':
-   saved.domicile?'Domicilio recuperado de mi cuenta (Insigne)':
-   'Configurar mis jornadas y domicilio (Insigne)');
+  saved.jobs.length?'Mis jornadas · '+saved.jobs.length+' guardadas':
+   saved.domicile?'Domicilio recuperado de mi cuenta':
+   'Configurar mis jornadas y domicilio');
  details.appendChild(summary);
  const form=element('form','apd-work-form');
  form.noValidate=true;
@@ -313,7 +313,7 @@ export function createPrivatePlannerForm({onChanged}={}){
   status.textContent='';
   details.open=false;
   homeAuto.checked=false;
-  summary.textContent='Configurar mis jornadas y domicilio (Insigne)';
+  summary.textContent='Configurar mis jornadas y domicilio';
   onChanged?.();
  });
  buttons.append(save,erase);
