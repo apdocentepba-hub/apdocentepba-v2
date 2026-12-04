@@ -1,6 +1,7 @@
 import {issueTelegramLink,consumeTelegramLink} from './apd-telegram-link-candidate.mjs';
 
 export const TELEGRAM_LINK_CANDIDATE_ONLY=true;
+const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function corsHeaders() {
   return {
@@ -97,7 +98,10 @@ export function buildApdTelegramSecureLinkCandidate({
           const result=await issueTelegramLink({
             request,
             authenticate:async()=>user,
-            rpc:(name,args)=>rpc(name,args,env),
+            rpc:(name,args)=>{
+              if(name==='apd_telegram_issue_link'&&args?.p_user_id!==user.id)throw new Error('issue_owner_mismatch');
+              return rpc(name,args,env);
+            },
             botUsername:typeof botUsername==='function'?botUsername(env):botUsername,
             crypto
           });
