@@ -2197,10 +2197,13 @@ function planDescripcionHumana(plan, subscription) {
     return "Durante la beta te dejamos con capacidad Plus mientras terminamos pagos, email y automatizaciones.";
   }
 
+  const code = planCodeUI(plan, subscription);
+  if (["INSIGNE", "INSIGNE_ANUAL", "SIGNATURE", "SIGNATURE_ANUAL"].includes(code)) {
+    return "Acceso heredado. Los límites y canales habilitados se verifican según tu suscripción vigente.";
+  }
+
   const descripcionPlan = String(plan?.descripcion || "").trim();
   if (descripcionPlan) return descripcionPlan;
-
-  const code = planCodeUI(plan, subscription);
 
   if (code === "TRIAL_7D") {
     return "Probá APDocentePBA durante 7 días con 1 distrito, hasta 2 materias/cargos y todos los filtros esenciales. Todos los avisos llegan por email.";
@@ -2212,10 +2215,6 @@ function planDescripcionHumana(plan, subscription) {
 
   if (code === "PREMIUM" || code === "PRO") {
     return "Cobertura fuerte para multiplicar oportunidades: 3 distritos, hasta 6 materias/cargos y alertas por email. Próximamente Telegram.";
-  }
-
-  if (code === "INSIGNE") {
-    return "Cobertura máxima: 3 distritos principales + 2 de emergencia/chusmeo, hasta 10 materias/cargos y alertas por email. Próximamente WhatsApp.";
   }
 
   return "Plan configurado para alertas APD.";
