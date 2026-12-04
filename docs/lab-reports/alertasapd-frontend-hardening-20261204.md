@@ -61,3 +61,40 @@ Este commit agrega únicamente el presente informe: `docs/lab-reports/alertasapd
 ## Reversión
 
 Revertir el commit de informe y el commit de implementación en esta rama de laboratorio, en ese orden inverso. Para descartar solo la implementación, revertir `347af76fd51141edd51c89b7fa484b8ed332c310`. No aplicar estos cambios a producción.
+
+
+---
+
+## Anexo: consolidación visual de planes
+
+- **Fecha:** 2026-12-04.
+- **Rama/base:** `lab/alertasapd-frontend-hardening-20261204`, derivada de integration `6b420267831d75f716daed0cda40ad789caa94ff`.
+- **Head antes del anexo:** `86f5507e791d1ea8f6cfbeb23dcaadc3fa2b6682`.
+- **Candidato consultado:** PR #334, rama `feat/commercial-consolidation-20261125`, head `9f6839eb6d728ea979d18eed8cb7d85c28a7240a`; documento `docs/APD_CONSOLIDACION_COMERCIAL_20261125.md`. El candidato describe Gratis permanente y Completo como nombres públicos, conservando los códigos históricos internamente y sin cambiar suscripciones o condiciones contratadas.
+- **Documento Maestro:** la búsqueda de Drive devuelve el registro “AION Ω — APDocentePBA — Estado verificable” actualizado el 2026-12-04, pero tanto Google Docs como Drive fetch devuelven HTTP 404 para su ID compartido en la sesión. Por lo tanto este anexo se apoya en el candidato #334 y en el alcance explícito de la tarea; requiere cotejo del titular contra el Maestro vigente antes de integración.
+
+### Trabajo y archivos de esta tanda
+
+- `app_v2.js`: nombres visibles normalizados a `Gratis`, `Completo`, `Prueba de Completo` y `Completo (acceso heredado)`. El mapeo de códigos heredados `INSIGNE`, `INSIGNE_ANUAL`, `SIGNATURE` y `SIGNATURE_ANUAL` precede al posible `display_name` antiguo para evitar que vuelva a presentarse como nombre comercial.
+- `apd_comparador_panel.mjs`: los dos mensajes visibles de disponibilidad ahora dicen “Completo vigente, una prueba vigente o un acceso heredado todavía activo”; ya no nombran Insigne.
+- `index.html`: cache bust de `app_v2.js` actualizado a `v=21&rev=20261204-plan-labels`.
+- No se modificaron precios, checkout, pagos, entitlements, API, backend, código de compatibilidad ni archivos de prueba. Los identificadores internos y las comprobaciones de acceso Insigne siguen intactos.
+
+### Decisiones técnicas
+
+La etiqueta heredada usa “Completo (acceso heredado)” sin presentar como nuevo precio la tarifa histórica. La selección y autorización continúan basadas en los códigos y respuestas existentes; el cambio sólo afecta el nombre mostrado y el texto informativo. El catálogo público de dos opciones sigue sujeto a la respuesta verificada del candidato; esta tanda no altera la lógica comercial para ocultar o activar filas.
+
+### Evidencia y resultados
+
+- Readback de #334 confirma que su `plan_checkout_patch.js` renderiza la oferta nueva Gratis/Completo cuando recibe el catálogo `free_complete_v1`, y que `app_v2.js`/comparador aún contenían los nombres heredados.
+- Aserciones estáticas posteriores a la edición: desaparecieron `Plan Insigne` y `Insigne vigente` de los textos de interfaz editados; los cuatro códigos de compatibilidad heredados permanecen. La referencia de caché apunta a la nueva revisión.
+- `new Function(app_v2.js)` pasó en el entorno V8 de esta sesión.
+- No se ejecutaron pruebas de navegador, suites, workflows, checkout ni backend. No se agregaron pruebas porque el cambio es sólo de etiquetas y no se modificó el espacio de archivos de pruebas.
+- No se encontró una referencia cargadora de `apd_comparador_panel.mjs` en `index.html`, `app_v2.js` o `panel_tabs_patch.js`; el cambio en ese módulo queda sujeto a confirmar su ruta de carga antes de release.
+
+### Errores, avance, pendientes y reversión
+
+- **Errores/bloqueos:** acceso de lectura al Maestro vigente devuelve 404; no se puede afirmar que su contenido actual haya sido contrastado. La ruta de carga del módulo comparador no apareció en los tres assets revisados.
+- **Avance verificable de esta tanda: 80%.** Los 3 archivos fuente previstos están actualizados y los checks estáticos pasaron. El 20% restante corresponde a confirmar Maestro/ruta de carga y ejecutar QA visual/regresión antes de release.
+- **Pendientes:** confirmar la decisión vigente del Maestro; identificar y verificar el importador real del comparador; hacer revisión de escritorio/móvil y regresión del resumen/selector cuando haya catálogo sintético permitido; revisar que usuarios con planes heredados vean su estado y precio contratado sin cambios.
+- **Reversión:** revertir en orden inverso los commits de esta tanda `86f5507e791d1ea8f6cfbeb23dcaadc3fa2b6682` (cache bust), `5916cbc8431159b5fa05913bbe2a8d4d5ce94373` (mensajes del comparador) y `6e67cd9c2502059758a4e2abce733322a2109cb5` (nombres mostrados). Revertir el commit del informe por separado si se desea retirar sólo este registro.
