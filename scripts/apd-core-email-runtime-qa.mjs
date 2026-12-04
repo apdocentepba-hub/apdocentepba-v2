@@ -5,10 +5,11 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {stageRegistrationResponse} from './apd-core-register-redaction.mjs';
 import {stageCoreLogout} from './apd-core-logout-stage.mjs';
+import {stageEmailRefreshGuard} from './apd-core-email-refresh-guard.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const expected='5db129070e09ddddb3c19f61715a5a3d9985f65e7d01c0126534851ccf897f6a';
-export async function verifyCoreEmailRuntime(source){
- assert.ok(sha(source)===expected,'Unknown core candidate');
+export async function verifyCoreEmailRuntime(source,expectedPin=expected){
+ assert.ok(sha(source)===expectedPin,'Unknown core candidate');
  const named=name=>{
   const re=new RegExp('^(?:async )?function '+name+'\\(','gm'),matches=[...source.matchAll(re)];
   assert.equal(matches.length,1,'Ambiguous function');
@@ -25,7 +26,7 @@ export async function verifyCoreEmailRuntime(source){
  const uid='11111111-1111-4111-8111-111111111111';
  const now=Date.parse('2026-12-03T17:00:00Z');
  const offer=(id,finoferta='2026-12-03T15:00:00Z',estado='PUBLICADA')=>({id,offer_id:'fixture-'+id,offer_payload:{cargo:'MAT',source_offer_key:'fixture-'+id,estado,finoferta},last_seen_at:'2026-12-03T16:00:00Z'});
- function fixture({rows=[offer(1)],reservation='ok',provider='ok',active=true,plan=true,optOut=false,expireBeforeSend=false}={}){
+ function fixture({rows=[offer(1)],reservation='ok',provider='ok',active=true,plan=true,optOut=false,expireBeforeSend=false,refreshUnconfirmed=false}={}){
   let clock=now,attempts=0,marked=0,reserved=0,finalized=0,unexpected=0;const sent=[],logs=[],keys=new Set();
   const user={id:uid,nombre:'Fixture',email:'test@example.invalid',activo:active};
   const response=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json'}});
@@ -37,7 +38,7 @@ export async function verifyCoreEmailRuntime(source){
    supabaseSelect:async(_env,q)=>{if(q.startsWith('user_preferences?'))return optOut?[]:[{user_id:uid}];if(q.startsWith('user_offer_state?'))return rows;unexpected++;throw Error('Unknown fixture query');},
    resolverPlanUsuario:async()=>({plan:{code:'COMPLETO'},subscription:{plan_code:'COMPLETO'}}),
    isPlanActivo:()=>plan,getPlanCodeValue:()=> 'COMPLETO',canShowPidForPlan:()=>true,
-   refreshEmailUserOfferStateFromAbc:async()=>optOut?{ok:true,skipped:true,reason:'email_preferences_disabled',total:0}:{ok:true,refreshed:true},
+   refreshEmailUserOfferStateFromAbc:async()=>refreshUnconfirmed?{ok:false}:optOut?{ok:true,skipped:true,reason:'email_preferences_disabled',total:0}:{ok:true,refreshed:true},
    // The exact sweep runs; ABC refresh, normalization, PID projection and HTML rendering are fixtures.
    normalizeOfferPayload:p=>p,applyPidVisibilityToAlerts:p=>p,
    buildDigestHtml:items=>{if(expireBeforeSend)clock+=3600000;return JSON.stringify(items);},
@@ -67,7 +68,8 @@ export async function verifyCoreEmailRuntime(source){
  await check('provider failure does not mark offers sent',async()=>{const f=fixture({provider:'fail'});assert.equal((await f.run()).sent_count,0);assert.equal(f.attempts,1);assert.equal(f.marked,0);assert.equal(f.logs[0].status,'failed_alert_digest');});
  await check('inactive user or plan never receives alerts',async()=>{for(const opts of [{active:false},{plan:false}]){const f=fixture(opts);await f.run();assert.equal(f.attempts,0);}});
  await check('email opt-out blocks cached offers even in targeted sweep',async()=>{const f=fixture({optOut:true});await f.run();assert.equal(f.attempts,0);});
+ await check('unconfirmed refresh never sends cached offers',async()=>{const f=fixture({refreshUnconfirmed:true});await f.run();assert.equal(f.attempts,0);assert.equal(f.reserved,0);});
  await check('dry run does not reserve or call provider',async()=>{const f=fixture();await f.run({dry_run:true});assert.equal(f.attempts,0);assert.equal(f.reserved,0);});
  return {passed:results.every(r=>r.pass),results,exactSweepExecuted:true,fullModuleExecuted:false,providerSimulated:true,abcSimulated:true,productionWrites:0,externalNetwork:false};
 }
-try{const raw=readFileSync(process.argv[2],'utf8');const source=stageCoreLogout(stageRegistrationResponse(raw).candidate).candidate;const r=await verifyCoreEmailRuntime(source);console.log('APD_CORE_EMAIL_QA '+JSON.stringify(r));if(!r.passed)process.exitCode=1;}catch{console.error('APD_CORE_EMAIL_QA_BLOCKED (sanitized)');process.exitCode=1;}
+try{const raw=readFileSync(process.argv[2],'utf8');const source=stageCoreLogout(stageRegistrationResponse(raw).candidate).candidate;const baseline=await verifyCoreEmailRuntime(source);console.log('APD_CORE_EMAIL_BASELINE '+JSON.stringify(baseline));const {candidate,...report}=stageEmailRefreshGuard(source);console.log('APD_CORE_EMAIL_REFRESH_GUARD '+JSON.stringify(report));const r=await verifyCoreEmailRuntime(candidate,report.candidateSha256);console.log('APD_CORE_EMAIL_QA '+JSON.stringify(r));if(!r.passed)process.exitCode=1;}catch{console.error('APD_CORE_EMAIL_QA_BLOCKED (sanitized)');process.exitCode=1;}
