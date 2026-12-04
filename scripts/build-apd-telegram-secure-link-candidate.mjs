@@ -45,6 +45,10 @@ export function buildApdTelegramSecureLinkCandidate({
   return {
     fetch:async(request,env,ctx)=>{
       const url=new URL(request.url);
+      if(url.pathname==='/api/telegram/status'&&request.method==='GET') {
+        return await suppressLegacyTelegramLink(await baseFetch(request,env,ctx));
+      }
+
       if(url.pathname==='/api/telegram/link') {
         if(request.method==='OPTIONS')return new Response(null,{status:204,headers:corsHeaders()});
         if(request.method!=='POST')return responseFor({status:405,body:{ok:false,error:'method_not_allowed'}});
