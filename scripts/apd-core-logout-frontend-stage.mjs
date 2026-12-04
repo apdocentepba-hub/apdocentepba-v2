@@ -1,0 +1,66 @@
+// Generate the reviewed logout frontend candidate in memory; never write release assets.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import vm from 'node:vm';
+const gitBlob=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
+export function stageCoreLogoutFrontend(source,index){
+ assert.ok(gitBlob(source)==='96709cf45712fa5378e3040c3a490df74ccc9d74','Unreviewed auth asset');
+ assert.ok(gitBlob(index)==='adc7b86bb9fd06f75a2befb5d75af64199a06393','Unreviewed index');
+ const old=`  const originalLogout = window.logout;
+  if (typeof originalLogout === 'function') {
+    window.logout = function patchedLogout(...args) {
+      clearAuthSession();
+      return originalLogout.apply(this, args);
+    };
+  }`;
+ const next=`  const originalLogout = window.logout;
+  const logoutPending = new Map();
+  if (typeof originalLogout === 'function') {
+    window.logout = function patchedLogout(...args) {
+      const bearer = getAuthBearer();
+      clearAuthSession();
+      originalLogout.apply(this, args);
+      if (!bearer) return Promise.resolve({ local: true, remote: false, reason: 'no_session' });
+      if (logoutPending.has(bearer)) return logoutPending.get(bearer);
+      const revoke = (async () => {
+        let confirmed = false;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {
+          const res = await fetch(WORKER_URL + '/api/account/logout', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + bearer },
+            signal: controller.signal,
+            cache: 'no-store',
+            redirect: 'error',
+            credentials: 'omit'
+          });
+          const data = await res.json().catch(() => null);
+          confirmed = res.ok && data?.ok === true;
+        } catch {
+          // Never log bearer or response; local logout has already completed.
+        } finally {
+          clearTimeout(timeout);
+          logoutPending.delete(bearer);
+        }
+        if (!confirmed && !getSessionToken() && !getUserToken()) {
+          if (typeof window.mostrarSeccion === 'function') window.mostrarSeccion('login');
+          if (typeof window.showMsg === 'function') {
+            window.showMsg('login-msg', 'Cerraste la sesión en este navegador, pero no se pudo confirmar su revocación en el servidor.', 'info');
+          }
+        }
+        return { local: true, remote: confirmed };
+      })();
+      logoutPending.set(bearer, revoke);
+      return revoke;
+    };
+  }`;
+ assert.ok(source.split(old).length===2,'Logout wrapper drift');
+ const script=source.replace(old,next);
+ assert.ok(script.replace(next,old)===source,'Unexpected script modifications');
+ new vm.Script(script);
+ const marker='auth_session_patch.js?v=3';
+ assert.ok(index.split(marker).length===2,'Cache marker drift');
+ const html=index.replace(marker,'auth_session_patch.js?v=4');
+ return {script,html,scriptSha256:createHash('sha256').update(script).digest('hex'),htmlSha256:createHash('sha256').update(html).digest('hex'),approvedForDeploy:false};
+}
