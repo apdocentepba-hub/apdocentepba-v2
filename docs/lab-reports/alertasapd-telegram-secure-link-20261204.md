@@ -36,7 +36,7 @@ Se conserva sin cambios `docs/sql/APD_TELEGRAM_VERIFIED_LINK_CANDIDATE.sql`. Su 
 TDD aplicado al adapter:
 
 1. Agregué primero el test de integración y lo ejecuté antes de crear el factory: falló con `ERR_MODULE_NOT_FOUND` para `build-apd-telegram-secure-link-candidate.mjs`, como se esperaba.
-2. Después de la composición, los primeros seis tests de integración pasaron.
+2. La primera ejecución posterior a la composición reveló un import con nombre de factory incorrecto en el test; corregí el test, tras lo cual pasaron los seis tests existentes.
 3. Agregué prueba de preflight antes de ajustar el adapter. Falló correctamente: `OPTIONS` retornaba 405, esperado 204. Añadí respuesta CORS OPTIONS y el test quedó verde.
 4. Ejecución offline final con Node `v24.14.0`:
    - `rtk node --check build-apd-telegram-secure-link-candidate.mjs` — PASS.
