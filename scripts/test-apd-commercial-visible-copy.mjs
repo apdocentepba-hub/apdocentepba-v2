@@ -8,6 +8,7 @@ const schedule = read('../scripts/apd-mi-jornada-ui.mjs');
 const telegram = read('../telegram_feature_patch.js');
 const telegramRefresh = read('../telegram_live_refresh_patch.js');
 const index = read('../index.html');
+const app = read('../app_v2.js');
 
 test('legacy plan labels are not presented as current commercial copy', () => {
   for (const source of [safe, schedule, telegram, telegramRefresh]) {
@@ -15,6 +16,8 @@ test('legacy plan labels are not presented as current commercial copy', () => {
   }
   assert.match(telegram, /Completo.{0,4}acceso heredado/i);
   assert.match(telegramRefresh, /Completo.{0,4}acceso heredado/i);
+  assert.doesNotMatch(app, /Próximamente WhatsApp|chusmeo/i);
+  assert.match(app, /Acceso heredado\. Los límites y canales habilitados/);
 });
 
 test('channel presentation does not grant access based on legacy plan text in the DOM', () => {
