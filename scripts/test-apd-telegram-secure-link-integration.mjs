@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTelegramSecureLinkCandidate } from './build-apd-telegram-secure-link-candidate.mjs';
+import { buildApdTelegramSecureLinkCandidate } from './build-apd-telegram-secure-link-candidate.mjs';
 
 const USER='11111111-1111-4111-8111-111111111111';
 const SECRET='offline-fixture-secret';
@@ -25,7 +25,7 @@ function fixture() {
     return {ok:true,user_id:match[0]};
   };
   const baseCalls=[];
-  const candidate=buildTelegramSecureLinkCandidate({
+  const candidate=buildApdTelegramSecureLinkCandidate({
     baseFetch:async(request)=>{baseCalls.push(request.url);return new Response('delegated',{status:202});},
     authenticate:async(request)=>request.headers.get('Authorization')==='Bearer fixture-session'?user:null,
     rpc,
