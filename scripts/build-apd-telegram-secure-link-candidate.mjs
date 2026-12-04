@@ -2,8 +2,17 @@ import {issueTelegramLink,consumeTelegramLink} from './apd-telegram-link-candida
 
 export const TELEGRAM_LINK_CANDIDATE_ONLY=true;
 
+function corsHeaders() {
+  return {
+    'Access-Control-Allow-Origin':'*',
+    'Access-Control-Allow-Methods':'POST, OPTIONS',
+    'Access-Control-Allow-Headers':'Authorization, Content-Type, X-Telegram-Bot-Api-Secret-Token'
+  };
+}
+
 function responseFor(result) {
   const headers={
+    ...corsHeaders(),
     'Content-Type':'application/json; charset=utf-8',
     'Cache-Control':result?.headers?.['Cache-Control']||'no-store',
     ...result?.headers
@@ -37,6 +46,7 @@ export function buildApdTelegramSecureLinkCandidate({
     fetch:async(request,env,ctx)=>{
       const url=new URL(request.url);
       if(url.pathname==='/api/telegram/link') {
+        if(request.method==='OPTIONS')return new Response(null,{status:204,headers:corsHeaders()});
         if(request.method!=='POST')return responseFor({status:405,body:{ok:false,error:'method_not_allowed'}});
         const result=await issueTelegramLink({
           request,
