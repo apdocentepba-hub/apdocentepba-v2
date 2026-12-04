@@ -8,15 +8,19 @@ const schedule = read('../scripts/apd-mi-jornada-ui.mjs');
 const telegram = read('../telegram_feature_patch.js');
 const telegramRefresh = read('../telegram_live_refresh_patch.js');
 const index = read('../index.html');
+const home = read('../account_home_reference_patch.js');
+const channels = read('../channel_summary_cleanup.js');
 const app = read('../app_v2.js');
 
 test('legacy plan labels are not presented as current commercial copy', () => {
-  for (const source of [safe, schedule, telegram, telegramRefresh]) {
+  for (const source of [safe, schedule, telegram, telegramRefresh, home, channels]) {
     assert.doesNotMatch(source, /Incluido en Insigne|plan Insigne|cuenta es Insigne|guardadas.{0,20}Insigne|domicilio.{0,20}Insigne/i);
   }
   assert.match(telegram, /Completo.{0,4}acceso heredado/i);
   assert.match(telegramRefresh, /Completo.{0,4}acceso heredado/i);
   assert.doesNotMatch(app, /Próximamente WhatsApp|chusmeo/i);
+  assert.doesNotMatch(home, /comparador Insigne/i);
+  assert.doesNotMatch(channels, /Incluido en Insigne|if\s*\(pidHint\s*&&\s*!\/Insigne/i);
   assert.match(app, /Acceso heredado\. Los límites y canales habilitados/);
 });
 
