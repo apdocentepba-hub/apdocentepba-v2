@@ -24,13 +24,13 @@ function isStartCommand(text) {
   return /^\/start(?:@[A-Za-z0-9_]+)?(?:\s|$)/.test(String(text||'').trim());
 }
 
-async function authenticateStatusRequest(request,env,url,authenticate) {
+async function authenticateStatusRequest(request,env,url,authenticate,userHint=null) {
   let authUser;
   try { authUser=await authenticate(request,env); }
   catch { return {response:responseFor({status:503,body:{ok:false,error:'auth_unavailable'}})}; }
   if(!authUser?.id||authUser.activo!==true)
     return {response:responseFor({status:401,body:{ok:false,error:'unauthorized'}})};
-  const requestedUserId=String(url.searchParams.get('user_id')||'').trim();
+  const requestedUserId=String((userHint??url.searchParams.get('user_id'))||'').trim();
   if(requestedUserId&&requestedUserId!==String(authUser.id)&&authUser.es_admin!==true)
     return {response:responseFor({status:403,body:{ok:false,error:'forbidden'}})};
   return {user:authUser};
@@ -107,6 +107,15 @@ export function buildApdTelegramSecureLinkCandidate({
           crypto
         });
         return responseFor(result);
+      }
+
+      if(url.pathname==='/api/guardar-preferencias'&&request.method==='POST') {
+        let payload;
+        try { payload=await request.clone().json(); }
+        catch { return responseFor({status:400,body:{ok:false,error:'invalid_body'}}); }
+        const auth=await authenticateStatusRequest(request,env,url,authenticate,payload?.user_id);
+        if(auth.response)return auth.response;
+        return await baseFetch(request,env,ctx);
       }
 
       if(url.pathname==='/api/telegram/webhook'&&request.method==='POST') {
