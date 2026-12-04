@@ -29,6 +29,20 @@ const oldAuth=[
   '    return json2({ ok: false, error: "No autorizado" }, 403);',
   '  }'
 ].join('\n');
+
+const currentAuth=[
+  '  const authUser = await getSessionUserByBearer(env, request);',
+  '  const requestedUserId = String(url.searchParams.get("user_id") || "").trim();',
+  '  // Private messaging status must never be authorized using a supplied user_id.',
+  '  // The server-issued Bearer session is mandatory for every status read.',
+  '  const user = authUser;',
+  '  if (!user?.id) {',
+  '    return json2({ ok: false, error: "No autenticado" }, 401);',
+  '  }',
+  '  if (authUser?.id && requestedUserId && requestedUserId !== authUser.id && !authUser.es_admin) {',
+  '    return json2({ ok: false, error: "No autorizado" }, 403);',
+  '  }'
+].join('\n');
 const newAuth=[
   '  const authUser = await getSessionUserByBearer(env, request);',
   '  // Never use a client-provided user_id as proof of authentication.',
@@ -48,8 +62,18 @@ for (const name of startNames) {
   const end=candidate.indexOf('\n__name(',start);
   assert.ok(end>start,'Missing handler end '+name);
   const fn=candidate.slice(start,end);
-  assert.equal(fn.split(oldAuth).length,2,'Channel authorization anchor missing or duplicated: '+name);
-  candidate=candidate.slice(0,start)+fn.replace(oldAuth,newAuth)+candidate.slice(end);
+  const legacyCount=fn.split(oldAuth).length-1;
+  const currentCount=fn.split(currentAuth).length-1;
+  const desiredCount=fn.split(newAuth).length-1;
+  if(legacyCount===1&&currentCount===0&&desiredCount===0){
+    candidate=candidate.slice(0,start)+fn.replace(oldAuth,newAuth)+candidate.slice(end);
+  }else if(currentCount===1&&legacyCount===0&&desiredCount===0){
+    candidate=candidate.slice(0,start)+fn.replace(currentAuth,newAuth)+candidate.slice(end);
+  }else if(legacyCount===0&&currentCount===0&&desiredCount===1){
+    // The intended authenticated admin/self-service policy is already present.
+  }else{
+    throw new Error('Unrecognized channel auth state: '+name);
+  }
 }
 const sweepName='async function runWhatsAppAlertsSweep(env, options = {}) {';
 const start=candidate.indexOf(sweepName),end=candidate.indexOf('\n__name(',start);
@@ -71,14 +95,23 @@ const check=[
   original
 ].join('\n');
 const fn=candidate.slice(start,end);
-assert.equal(fn.split(original).length,2,'Missing WhatsApp entitlement insertion anchor');
-candidate=candidate.slice(0,start)+fn.replace(original,check)+candidate.slice(end);
+const entitlementGuard='const resolvedPlanForWhatsApp = await resolverPlanUsuario(env, userId).catch(() => null);';
+if(fn.split(original).length===2){
+  candidate=candidate.slice(0,start)+fn.replace(original,check)+candidate.slice(end);
+}else if(fn.includes(entitlementGuard)&&fn.includes('!isPlanActivo(resolvedPlanForWhatsApp)')){
+  // Fail-closed subscription lookup is already in this sweep.
+}else{
+  throw new Error('Missing or ambiguous WhatsApp entitlement guard');
+}
 // Publish an innocuous version marker so the release can reliably detect
 // propagation of this exact code across Cloudflare edges before finalizing.
 const publicVersionAnchor='        version: HOTFIX_VERSION,\n        worker_version: env.WORKER_URL || "ancient-wildflower-cd37"';
 const versionStamp='        version: HOTFIX_VERSION,\n        channel_status_security_revision: "channel-authz-v1",\n        worker_version: env.WORKER_URL || "ancient-wildflower-cd37"';
-assert.equal(candidate.split(publicVersionAnchor).length,2,'Public version marker anchor changed');
-candidate=candidate.replace(publicVersionAnchor,versionStamp);
+if(candidate.split(publicVersionAnchor).length===2){
+  candidate=candidate.replace(publicVersionAnchor,versionStamp);
+}else if(candidate.split(versionStamp).length!==2){
+  throw new Error('Public version marker anchor changed');
+}
 const output='tmp/apd-private-channel-status-candidate/worker_hotfix.mjs';
 fs.mkdirSync(path.dirname(output),{recursive:true});
 fs.writeFileSync(output,candidate);
