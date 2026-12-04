@@ -1,11 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildApdTelegramSecureLinkCandidate } from './build-apd-telegram-secure-link-candidate.mjs';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {buildApdTelegramSecureLinkCandidate} from './build-apd-telegram-secure-link-candidate.mjs';
+import telegramWorker from '../worker_telegram_hotfix.js';
+
+const SOURCE_BLOB_PINS={
+  'worker_telegram_hotfix.js':'b0e29b7116f96950356638a60b2b87366114b3e3',
+  'worker_pid_lookup_hotfix.js':'f4387786068281986c146a2ee9df7f0a2d1b5276',
+  'worker_plan_price_policy_hotfix.js':'559fc988a87d659d09ebc549a6e7744eb1fc6c3d',
+  'worker_plan_catalog_hotfix.js':'26c7512dc1d8ab1f2b209a3838c2d400731e14aa',
+  'worker_payment_notifications_hotfix.js':'cc4a66c4e99f67c0d1a8576688b6c64af947e7bc',
+  'worker_subscription_reconciliation_hotfix.js':'a21770fc6125a1cb559683e020ee458b613ad141',
+  'worker_recurring_plan_change_hotfix.js':'9129fcfb178e5995ea3bf0639e2f3704dd9bfa74',
+  'worker_subscription_state_hotfix.js':'2addc1d81a9630621b45b9e8cc328e5ce0aa0edd',
+  'worker_autorenew_optin_hotfix.js':'f4262e6a70368cca60f9e07783f331b7b3c1dfd2',
+  'worker_subscription_hotfix.js':'95742d55675050e526f615894c634ca504ee0720',
+  'worker_hotfix.js':'43722a7c470d0fd9bf5f20af762c45e1a22237bc',
+  'profile_listados_api.js':'581b182033d12f730cc7809a798d0b15db24d7f0',
+  'repositorio_api.js':'5461bb9380dab6a7c1bd047d96d9e6d824220508',
+  'worker.js':'9eed9a96fca798f6652dc49114c32d63afb3318c'
+};
+function gitBlobSha1(buffer) {
+  return createHash('sha1').update('blob '+buffer.length+'\\0').update(buffer).digest('hex');
+}
+
 
 const USER='11111111-1111-4111-8111-111111111111';
 const SECRET='offline-fixture-secret';
 
-function fixture() {
+function fixture(baseFetchOverride) {
   let user={id:USER,activo:true};
   const challenges=new Map();
   const links=new Map();
@@ -26,7 +51,7 @@ function fixture() {
   };
   const baseCalls=[];
   const candidate=buildApdTelegramSecureLinkCandidate({
-    baseFetch:async(request)=>{baseCalls.push(request.url);return new Response('delegated',{status:202});},
+    baseFetch:baseFetchOverride||async(request)=>{baseCalls.push(request.url);return new Response('delegated',{status:202});},
     authenticate:async(request)=>request.headers.get('Authorization')==='Bearer fixture-session'?user:null,
     rpc,
     botUsername:'fixture_bot',
@@ -109,4 +134,40 @@ test('link endpoint preflight supports browser Authorization without delegating'
   assert.match(response.headers.get('access-control-allow-headers'),/authorization/i);
   assert.match(response.headers.get('access-control-allow-methods'),/POST/i);
   assert.equal(f.baseCalls.length,0);
+});
+
+test('imports the hash-pinned candidate/base Worker dependency closure',()=>{
+  for(const [path,expected] of Object.entries(SOURCE_BLOB_PINS)){
+    const source=readFileSync(fileURLToPath(new URL('../'+path,import.meta.url)));
+    assert.equal(gitBlobSha1(source),expected,path+' changed from reviewed base');
+  }
+});
+
+test('adapter intercepts secure Telegram routes around the real offline Worker and delegates a static base route',async()=>{
+  const f=fixture((request,env,ctx)=>{
+    f.baseCalls.push(request.url);
+    return telegramWorker.fetch(request,env,ctx);
+  });
+  const originalFetch=globalThis.fetch;
+  let forbiddenFetches=0;
+  globalThis.fetch=async()=>{forbiddenFetches++;throw new Error('network_disabled_in_offline_test');};
+  try{
+    const issued=await postLink(f.candidate);
+    assert.equal(issued.status,200);
+    const token=new URL((await issued.json()).bot_link).searchParams.get('start');
+    assert.equal(f.baseCalls.length,0);
+    assert.equal((await webhook(f.candidate,'/start '+token)).status,200);
+    assert.equal(f.baseCalls.length,0);
+    assert.equal((await webhook(f.candidate,'/start '+USER)).status,400);
+    assert.equal(f.baseCalls.length,0);
+    const delegated=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/pid-listados'),{},undefined);
+    assert.equal(delegated.status,200);
+    const body=await delegated.json();
+    assert.equal(body.ok,true);
+    assert.ok(Array.isArray(body.listados));
+    assert.equal(f.baseCalls.length,1);
+    assert.equal(forbiddenFetches,0);
+  } finally {
+    globalThis.fetch=originalFetch;
+  }
 });
