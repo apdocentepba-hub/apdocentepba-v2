@@ -333,9 +333,10 @@ function renderCanalesUI(plan, subscription) {
       : {};
 
   const code = planCodeUI(plan, subscription);
+  const channelCode = ["INSIGNE","INSIGNE_ANUAL","SIGNATURE","SIGNATURE_ANUAL"].includes(code) ? "COMPLETO" : code;
 
-  if (["FREE","COMPLETO","TRIAL_14D"].includes(code)) {
-    const full = code !== "FREE";
+  if (["FREE","COMPLETO","TRIAL_14D"].includes(channelCode)) {
+    const full = channelCode !== "FREE";
     setHTML("panel-canales", `
       <div class="plan-stack">
         <div class="plan-pill-row"><span class="plan-pill">📧 Email</span><span class="plan-pill plan-pill-neutral">Incluido</span></div>
@@ -350,14 +351,12 @@ function renderCanalesUI(plan, subscription) {
   const emailText = "Alertas por email para todos los planes.";
   const telegramText = flags.telegram_coming_soon
     ? "Telegram: próximamente disponible en este plan."
-    : code === "TRIAL_7D"
+    : channelCode === "TRIAL_7D"
       ? "Telegram no incluido en la prueba gratis."
       : "Telegram aún no disponible en este plan.";
   const whatsappText = flags.whatsapp_coming_soon
     ? "WhatsApp: próximamente disponible para este plan."
-    : code === "INSIGNE"
-      ? "WhatsApp en preparación."
-      : "WhatsApp reservado para futuras mejoras.";
+    : "WhatsApp reservado para futuras mejoras.";
 
   setHTML("panel-canales", `
     <div class="plan-stack">
