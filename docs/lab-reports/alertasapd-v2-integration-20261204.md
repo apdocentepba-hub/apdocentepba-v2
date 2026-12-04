@@ -77,3 +77,11 @@ El agregado contiene los archivos informados por las ramas y este reporte; no ed
 
 
 Actualización del informe de QA: en la rama `lab/alertasapd-functional-regressions-20261204` se añadió commit documental `77f37bf8bb5a14af163b451a488205a2d290bb04` con la revalidación exacta del escenario compuesto Telegram (blob `e466e86746fbe9d501bceddb7e68892c4ab04d50`, 33/33 suites Telegram y 18/18 canales privados). Ese commit solo altera el informe QA; el código probado permanece en `f20489e54160aca4f4c0cc5fdad662a04c9b07bb`.
+
+
+## Planes y regresión de cierre de sesión
+
+- f12edd0, 7be3f23 y 014041d actualizan etiquetas comerciales de planes anuales y heredados, textos de checkout y versión del asset. Se preservan códigos de cobro, precios y decisiones de acceso. Las comprobaciones del JavaScript con datos simulados cubrieron Gratis, Completo, alias históricos y reactivación.
+- 23c1d01 incorpora la huella exacta del nuevo HTML al validador de logout. La comparación con el HTML anterior confirmó un único cambio en la URL del asset de checkout y el blob del script de sesión permaneció idéntico. La suite de logout pasó 8/8 con los archivos de la rama. Falta validación real de sesión y checkout.
+- Reversión: revertir primero esta entrada, luego 23c1d01, 014041d, 7be3f23 y f12edd0 en la rama de laboratorio.
+- La copia cifrada del esquema public quedó bajo custodia privada en Drive con el mismo tamaño y SHA-256 que GitHub. El Documento Maestro conserva la evidencia. Sigue pendiente recuperar los componentes fuera de public.
