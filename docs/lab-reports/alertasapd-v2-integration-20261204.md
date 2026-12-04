@@ -85,3 +85,21 @@ Actualización del informe de QA: en la rama `lab/alertasapd-functional-regressi
 - 23c1d01 incorpora la huella exacta del nuevo HTML al validador de logout. La comparación con el HTML anterior confirmó un único cambio en la URL del asset de checkout y el blob del script de sesión permaneció idéntico. La suite de logout pasó 8/8 con los archivos de la rama. Falta validación real de sesión y checkout.
 - Reversión: revertir primero esta entrada, luego 23c1d01, 014041d, 7be3f23 y f12edd0 en la rama de laboratorio.
 - La copia cifrada del esquema public quedó bajo custodia privada en Drive con el mismo tamaño y SHA-256 que GitHub. El Documento Maestro conserva la evidencia. Sigue pendiente recuperar los componentes fuera de public.
+
+## Preferencias de carga horaria — 04/12/2026
+
+**Hallazgo:** la página ya tenía el editor de jornada como un único nodo `#apd-perfil-horarios` dentro de “Mi cuenta”, mientras el formulario real de Preferencias se crea dinámicamente y no contenía ese editor. Esto explica que no apareciera en la pestaña Preferencias aunque el código del planificador existiera.
+
+**Cambio en la rama de laboratorio:** `safe_dashboard_ui_patch.js` ahora recoloca el editor existente dentro de la tarjeta de Preferencias, antes del formulario. La operación es idempotente y falla cerrada si faltan nodos; no clona el editor, no muta la carga horaria ni cambia la persistencia. `index.html` sube el cache-bust del parche a v6. Se amplió la lista de blobs aceptados por la prueba de cierre de sesión para incluir ese HTML actualizado. No se cambió el control de plan: Completo y TRIAL_14D requieren snapshot autenticado y vigencia comprobable; Gratis continúa sin acceso al planificador, conforme APD-003 del Documento Maestro.
+
+**Archivos modificados:** `safe_dashboard_ui_patch.js`, `index.html`, `scripts/apd-core-logout-frontend-stage.mjs`; nueva prueba `scripts/test-apd-preferences-schedule-placement.mjs`; este informe.
+
+**Verificación local sobre blobs exactos de la rama:** `node --check safe_dashboard_ui_patch.js` PASS; ubicación/idempotencia/ausencia de nodos **3/3 PASS**; filtro horario/entitlement y horarios ambiguos **8/8 PASS**; regresión de logout con el nuevo HTML **8/8 PASS**. Sin navegador real, proveedor, DB ni Actions; no certifica visibilidad en el sitio activo.
+
+**Avance verificable:** ubicación del editor en Preferencias, 100% (3/3 casos); gate integral de horario, 80%: falta QA visual en navegador con una cuenta Completo autorizada y confirmar el runtime web activo. La cuenta Gratis no recibe cambios de entitlement.
+
+**Pendientes:** probar la pantalla en navegador móvil y escritorio sobre un candidato autorizado; confirmar que el candidato corresponde al sitio activo; resolver por separado el acceso solicitado para Gratis con una decisión comercial/administrativa verificable, sin inferir permisos; mantener sin despliegue hasta pasar el gate de release.
+
+**Errores/limitaciones:** la primera invocación de la prueba local excedió el límite de la línea de comandos de Windows; se aisló el fixture por bloques y se repitieron las pruebas sin fallos. No hubo error funcional en la ejecución final.
+
+**Reversión:** en esta rama únicamente, revertir en orden inverso los commits `fd8d75e`, `a98cd51`, `68a4cd8` y `02083ce`. La rama de integración, main y producción no se modificaron.
