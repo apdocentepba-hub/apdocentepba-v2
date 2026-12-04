@@ -24,6 +24,21 @@ function isStartCommand(text) {
   return /^\/start(?:@[A-Za-z0-9_]+)?(?:\s|$)/.test(String(text||'').trim());
 }
 
+async function suppressLegacyTelegramLink(response) {
+  const body=await response.clone().json().catch(()=>null);
+  if(!body||typeof body!=='object'||Array.isArray(body)||!Object.hasOwn(body,'bot_link'))return response;
+  const safe={...body};
+  delete safe.bot_link;
+  safe.link_endpoint='/api/telegram/link';
+  const headers=new Headers(response.headers);
+  headers.set('Cache-Control','private, no-store');
+  return new Response(JSON.stringify(safe),{
+    status:response.status,
+    statusText:response.statusText,
+    headers
+  });
+}
+
 /**
  * Builds an isolated fetch adapter for a proposed Telegram integration.
  * The caller must supply an active-session authenticator and a service-role
@@ -45,6 +60,10 @@ export function buildApdTelegramSecureLinkCandidate({
   return {
     fetch:async(request,env,ctx)=>{
       const url=new URL(request.url);
+      if(url.pathname==='/api/telegram/status'&&request.method==='GET') {
+        return await suppressLegacyTelegramLink(await baseFetch(request,env,ctx));
+      }
+
       if(url.pathname==='/api/telegram/link') {
         if(request.method==='OPTIONS')return new Response(null,{status:204,headers:corsHeaders()});
         if(request.method!=='POST')return responseFor({status:405,body:{ok:false,error:'method_not_allowed'}});

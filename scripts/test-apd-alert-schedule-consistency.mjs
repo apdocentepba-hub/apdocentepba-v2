@@ -20,3 +20,10 @@ test('historical contradictory schedule reproduced',()=>assert.ok(makeFilter(sou
 for(const code of ['COMPLETO','TRIAL_14D'])test(code+' keeps only consistently verified schedules',()=>assert.equal(makeFilter(candidate,profile)(offers,plan(code)).map(x=>x.id).join(','),'good,fallback,equivalent,blank'));
 for(const [name,p] of [['free',plan('FREE')],['expired',plan('COMPLETO',{current_period_ends_at:start})],['pending',plan('COMPLETO',{status:'PENDING'})]])test(name+' cannot enable filter',()=>assert.equal(makeFilter(candidate,profile)(offers,p),null));
 test('missing workload cannot enable filter',()=>assert.equal(makeFilter(candidate,{jobs:[]})(offers,plan('COMPLETO')),null));
+
+test('module workload filters morning overlap and leaves afternoon occupancy unverified',()=>{
+ const moduleProfile={jobs:[],moduleSchedule:['M1-1','T0-2'],travelGapMinutes:0};
+ for(const code of ['COMPLETO','TRIAL_14D']){
+  assert.equal(makeFilter(candidate,moduleProfile)(offers,plan(code)).map(x=>x.id).join(','),'good,tight,equivalent',code);
+ }
+});
