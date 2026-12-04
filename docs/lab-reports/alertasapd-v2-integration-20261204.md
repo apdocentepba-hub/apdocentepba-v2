@@ -151,3 +151,12 @@ Actualización del informe de QA: en la rama `lab/alertasapd-functional-regressi
 **Recuento y límites:** las suites previas suman 50 casos únicos de regresión según la corrección documentada; este agregado añadió 5 checks de accesibilidad y volvió a ejecutar copy (3/3) y logout (8/8) sobre su contenido actual. Los otros casos se reportan desde revisiones previas/snapshots exactos y no se reejecutaron juntos en un único checkout posterior. No declarar V2 certificada para producción. Siguen pendientes browser/móvil real, Worker activo, login/logout integral, proveedores, entitlement final de email/WhatsApp, PostgreSQL/RLS y restauración real. Gratis mantiene el gate APD-003.
 
 **Reversión del port de accesibilidad y pin:** en orden inverso, revertir `c902420`, `a884046`, `5c36160`, `499c897`, `f9a1aa0`. Para la auditoría de seguridad solo se agregó un informe en rama separada; no hay patch de runtime que revertir.
+
+
+## Addendum de candidato offline para canales privados — 04/12/2026
+
+- El agente de calidad añadió en su rama `lab/alertasapd-channel-candidate-offline-20261204` un runner y cinco regresiones sobre la resolución real de sesión. Se integraron al agregado como `scripts/run-private-channel-status-candidate-offline.mjs` y `scripts/test-private-channel-status-session-resolution.mjs` (commits `240a5e9`, `f724cf1`).
+- Se verificaron blobs idénticos para builder `24000bb30bfa1c88b22b7cc290130b57e7508431`, suite privada `2caed61aba34f804e8d8b1b78b04b603aa419b52`, manifest `245b7083f82dd815f3331a68ebae45045cd39b61` y snapshot base `95dad32d39decdf241400eee85484588eafb3559`.
+- En scratch local con esos blobs se ejecutó `rtk node scripts/run-private-channel-status-candidate-offline.mjs`: build PASS; `node --check` PASS; tests **23/23 PASS**. Hash SHA-256 del candidato generado: `5be3877c89d84d5e87de79eb589240f34fb36e8852c7fcbf6d969fb9a0742d1a`. Las regresiones nuevas comprueban rechazo de UUID bearer sin sesión, sesión vencida, usuario inactivo, resolución de la cuenta asociada y test-send denegado antes de leer destino/enviar/registrar.
+- **Límite:** valida handlers/helpers del candidato hash-pinned con fixtures; no ejecuta `default.fetch`, no integra el wrapper `worker_telegram_hotfix.js`, no consulta Supabase/Cloudflare ni prueba la instancia activa. No se modificó `worker-live/worker_hotfix.js`, secretos, DB, SQL, workflow ni producción; no se usaron red externa, Actions o servicios.
+- **Reversión:** eliminar/revertir primero `f724cf1` (regresión), luego `240a5e9` (runner). La reversión del informe es separada.
