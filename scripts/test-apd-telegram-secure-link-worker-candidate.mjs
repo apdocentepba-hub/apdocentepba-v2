@@ -44,7 +44,7 @@ function workerFixture({session=true,expired=false,userActive=true,planAllowed=t
   };
   const baseWorker={fetch:async(request,env)=>{
     const url=new URL(request.url);
-    baseCalls.push({path:url.pathname,request});
+    baseCalls.push({path:url.pathname,request:request.clone()});
     if(url.pathname==='/api/telegram/status')return jsonResponse({ok:true,allowed_by_plan:planAllowed,bot_link:'legacy'});
     if(url.pathname==='/api/telegram/webhook') {
       const update=await request.json();
