@@ -42,7 +42,7 @@ function workerFixture({session=true,expired=false,userActive=true,planAllowed=t
     }
     throw new Error('Unexpected offline service request '+url.pathname);
   };
-  const baseWorker={fetch:async(request,env)=>{
+  const baseWorker={privateChannelsHardened:true,fetch:async(request,env)=>{
     const url=new URL(request.url);
     baseCalls.push({path:url.pathname,request:request.clone()});
     if(url.pathname==='/api/telegram/status')return jsonResponse({ok:true,allowed_by_plan:planAllowed,bot_link:'legacy'});
@@ -103,6 +103,40 @@ test('worker candidate rejects absent, UUID-only, expired or inactive sessions b
   const response=await uuidBearer.candidate.fetch(issueRequest(USER),uuidBearer.env,{});
   assert.equal(response.status,401);
   assert.equal(uuidBearer.rpcCalls.length,0);
+});
+
+
+test('worker candidate requires explicit injection of a private-channel hardened base',()=>{
+  assert.throws(()=>createApdTelegramSecureLinkWorkerCandidate({fetchImpl:async()=>jsonResponse([])}),/hardened baseWorker/);
+  assert.throws(()=>createApdTelegramSecureLinkWorkerCandidate({baseWorker:telegramWorker,fetchImpl:async()=>jsonResponse([])}),/hardened baseWorker/);
+});
+
+test('status rejects UUID-only bearer and cross-user query before delegating to base Worker',async()=>{
+  const noSession=workerFixture({session:false});
+  const uuidOnly=await noSession.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status?user_id='+USER,{
+    headers:{Authorization:'Bearer '+USER}
+  }),noSession.env,{});
+  assert.equal(uuidOnly.status,401);
+  assert.equal(noSession.baseCalls.length,0);
+
+  const crossUser=workerFixture();
+  const cross=await crossUser.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status?user_id=22222222-2222-4222-8222-222222222222',{
+    headers:{Authorization:'Bearer '+SESSION}
+  }),crossUser.env,{});
+  assert.equal(cross.status,403);
+  assert.equal(crossUser.baseCalls.length,0);
+});
+
+test('status authenticates active session and sanitizes the base response',async()=>{
+  const f=workerFixture();
+  const response=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status',{
+    headers:{Authorization:'Bearer '+SESSION}
+  }),f.env,{});
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.bot_link,undefined);
+  assert.equal(body.link_endpoint,'/api/telegram/link');
+  assert.equal(f.baseCalls.filter(x=>x.path==='/api/telegram/status').length,1);
 });
 
 test('worker candidate requires allowed_by_plan from base Worker before issuing',async()=>{
@@ -177,7 +211,7 @@ test('actual hash-pinned base Worker stores Telegram state without real network 
     if(path.endsWith('/notification_delivery_logs'))return jsonResponse([]);
     return jsonResponse([]);
   };
-  const candidate=createApdTelegramSecureLinkWorkerCandidate({baseWorker:telegramWorker,fetchImpl:serviceFetch});
+  const candidate=createApdTelegramSecureLinkWorkerCandidate({baseWorker:{privateChannelsHardened:true,fetch:telegramWorker.fetch.bind(telegramWorker)},fetchImpl:serviceFetch});
   const env={
     SUPABASE_URL:'https://offline.supabase.invalid',
     SUPABASE_SERVICE_ROLE_KEY:'fixture-only',
