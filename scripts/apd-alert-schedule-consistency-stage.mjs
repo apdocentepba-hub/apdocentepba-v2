@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 const blob=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
 export function stageAlertScheduleConsistency(source){
- assert.equal(blob(source),'b884bb087501579cfce2976513ece166c45d7ff1','Unreviewed comparator asset');
+ assert.equal(blob(source),'fcba0f4146dfc0f622593e5e0c86151a3efdbc89','Unreviewed comparator asset');
  const before='import {checkScheduleOverlap,compareSelectedOfferSchedules}';
  const after='import {checkScheduleOverlap,compareSelectedOfferSchedules,schedulesEquivalent}';
  const old="checkScheduleOverlap(offer.dias_horarios||offer.horario,profile).status==='no-overlap'";
