@@ -218,7 +218,7 @@ function setupThemeToggle(){
 function prefStatus(label){
   const pref = byId('panel-preferencias-resumen');
   const text = String(pref && pref.textContent || '');
-  const re = new RegExp(label+'\\s*:\\s*(Conectado y activo|Conectado|Pendiente de conexión|Disponible|Incluido en Insigne|Según plan)','i');
+  const re = new RegExp(label+'\\s*:\\s*(Conectado y activo|Conectado|Pendiente de conexión|Disponible|Según plan)','i');
   const m = text.match(re);
   return m && m[1] ? m[1] : '';
 }
@@ -290,7 +290,7 @@ function publicCopy(){
   const reset = byId('btn-provincia-reset');
   if(reset && reset.textContent.trim()==='Reset') reset.textContent = 'Reiniciar';
   const pidHint = byId('panel-listados-pid-card') && byId('panel-listados-pid-card').querySelector('.prefs-hint');
-  if(pidHint && !/Insigne/i.test(pidHint.textContent || '')) pidHint.textContent = 'Consulta de puntaje por DNI, listado y año. Función disponible según tu plan; el acceso completo corresponde a Completo, prueba vigente o derechos anteriores.';
+  if(pidHint) pidHint.textContent = 'Consulta de puntaje por DNI, listado y año. Función disponible según tu plan; el acceso completo corresponde a Completo, prueba vigente o derechos anteriores.';
   document.querySelectorAll('a[href="./soporte-beta.html"]').forEach(function(a){ a.setAttribute('href','./soporte.html'); });
   styleFooterSupportButton();
 }
