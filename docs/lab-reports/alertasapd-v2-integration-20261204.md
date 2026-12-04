@@ -55,3 +55,13 @@ Rama agregadora descartable basada en `integration/apd-stabilization-offline-202
 ## Archivos y reversión
 
 El agregado contiene los archivos informados por las ramas y este reporte; no edita `worker-live/worker_hotfix.js`, `wrangler.toml` ni secretos. Revertir moviendo la rama `lab/alertasapd-v2-integration-20261204` a su SHA base; las ramas fuente no cambian.
+
+
+## Revalidación independiente del wrapper Telegram — 04/12/2026
+
+- HEAD del código comprobado antes de este registro: `ae44c0ad4c3b310fa03a22c7dfc3bf99579af1a0`; comparación con la base `integration/apd-stabilization-offline-20261127`: 34 commits adelante, 0 detrás.
+- Reconstrucción local desde GitHub fijada a los blobs de la rama: los 14 pins de la closure coinciden (incluye `worker_telegram_hotfix.js` `b0e29b…`, `worker_hotfix.js` `43722a…` y `worker.js` `9eed9a…`).
+- Verificación independiente en Windows: `rtk node --check` pasó en helper, builder, wrapper y suites; `rtk node --test scripts/test-apd-telegram-secure-link-integration.mjs scripts/test-apd-telegram-link-candidate.mjs scripts/test-apd-telegram-secure-link-worker-candidate.mjs`: **32/32 PASS** (16 integración, 7 helper, 9 wrapper). Cero fallos; fetch y servicios usan fixtures, sin red/DB/Actions. Los fixtures muestran advertencias esperadas `Falta TELEGRAM_BOT_TOKEN` y Node avisa package type; no afectan los asserts.
+- Esto valida los blobs hash-pinned fuera de un runtime hospedado. La marca `privateChannelsHardened` se prueba con una base fixture; no prueba que el runtime candidato real integre el hardening de canales. El candidato Telegram queda **80%** según el criterio verificable de vínculo seguro (código+tests completos; composición runtime, SQL/RLS y PostgreSQL 17 aislado pendientes). Sin staging/provider no se certifican envío/recepción real.
+- Archivos de producto comprobados: `scripts/apd-telegram-link-candidate.mjs`, `scripts/build-apd-telegram-secure-link-candidate.mjs`, `scripts/apd-telegram-secure-link-worker-candidate.mjs`, `worker_telegram_hotfix.js` y la closure pinneada. Este registro cambia solo el reporte agregado.
+- Errores detectados en esta corrida: ninguno. Reversión: volver la rama agregadora al padre anterior `349176755bf26c996777c339fb36016e861bc3ba`; no se debe aplicar el Worker.
