@@ -58,6 +58,6 @@ test('POST uses the authenticated helper and rejects cookies, redirects, or cach
 });
 
 test('index loads both cache-busted Telegram patches',()=>{
-  assert.match(html,/telegram_feature_patch\.js\?v=20261204-secure-link1/);
-  assert.match(html,/telegram_live_refresh_patch\.js\?v=20261204-secure-link1/);
+  assert.match(html,/telegram_feature_patch\.js\?v=20261204-secure-link2/);
+  assert.match(html,/telegram_live_refresh_patch\.js\?v=20261204-secure-link2/);
 });
