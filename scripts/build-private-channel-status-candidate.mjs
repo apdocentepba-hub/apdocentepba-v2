@@ -75,6 +75,46 @@ for (const name of startNames) {
     throw new Error('Unrecognized channel auth state: '+name);
   }
 }
+// Replace client-supplied identities in the adjacent profile/listado APIs with validated sessions.
+const pdAuthName='function pdGetAuthedUserId(request, body = null, url = null) {';
+const pdAuthStart=candidate.indexOf(pdAuthName),pdAuthEnd=candidate.indexOf('\n__name(pdGetAuthedUserId,',pdAuthStart);
+assert.ok(pdAuthStart>=0&&pdAuthEnd>pdAuthStart,'Missing profile/listado identity helper');
+const pdAuthFn=candidate.slice(pdAuthStart,pdAuthEnd);
+const legacyPdAuth=[
+  'function pdGetAuthedUserId(request, body = null, url = null) {',
+  '  const bearer = pdGetBearerToken(request);',
+  '  const hinted = String(body?.user_id || url?.searchParams?.get(\"user_id\") || \"\").trim();',
+  '  if (bearer && hinted && bearer !== hinted) {',
+  '    throw new Error(\"La sesi\\\\xF3n no coincide con el user_id enviado\");',
+  '  }',
+  '  return bearer || hinted;',
+  '}'
+].join('\n');
+const securePdAuth=[
+  'async function pdGetAuthedUserId(request, env, body = null, url = null) {',
+  '  const authUser = await getSessionUserByBearer(env, request);',
+  '  const userId = String(authUser?.id || \"\").trim();',
+  '  if (!userId) return \"\";',
+  '  const hinted = String(body?.user_id || url?.searchParams?.get(\"user_id\") || \"\").trim();',
+  '  if (hinted && hinted !== userId) throw new Error(\"La sesi\\\\xF3n no coincide con el user_id enviado\");',
+  '  return userId;',
+  '}'
+].join('\n');
+if(pdAuthFn===legacyPdAuth){
+  candidate=candidate.slice(0,pdAuthStart)+securePdAuth+candidate.slice(pdAuthEnd);
+}else if(pdAuthFn!==securePdAuth){
+  throw new Error('Unrecognized profile/listado identity helper');
+}
+const callsitePairs=[
+  ['pdGetAuthedUserId(request, null, url)','await pdGetAuthedUserId(request, env, null, url)',3],
+  ['pdGetAuthedUserId(request, body, null)','await pdGetAuthedUserId(request, env, body, null)',6]
+];
+for(const [oldCall,newCall,expected] of callsitePairs){
+  const count=candidate.split(oldCall).length-1;
+  if(count===expected)candidate=candidate.split(oldCall).join(newCall);
+  else if(candidate.split(newCall).length-1!==expected)throw new Error('Unexpected identity callsite count');
+}
+
 const testSendName='async function handleWhatsAppTestSend(request, env) {';
 const testSendStart=candidate.indexOf(testSendName),testSendEnd=candidate.indexOf('\n__name(handleWhatsAppTestSend,',testSendStart);
 assert.ok(testSendStart>=0&&testSendEnd>testSendStart,'Missing WhatsApp test-send handler');
