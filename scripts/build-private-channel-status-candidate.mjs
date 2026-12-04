@@ -83,18 +83,18 @@ const testSendGuard=[
   '  const authUser = await getSessionUserByBearer(env, request);',
   '  if (!authUser?.id) return json({ ok: false, message: \"No autenticado\" }, 401);',
   '  if (!authUser.es_admin) return json({ ok: false, message: \"No autorizado\" }, 403);'
-].join('\\n');
+].join('\n');
 if(testSendFn.includes(testSendGuard)){
   // Already restricted to authenticated administrators.
 }else{
   const bodyAnchor='  const body = await request.json().catch(() => ({}));';
   assert.equal(testSendFn.split(bodyAnchor).length,2,'WhatsApp test-send auth anchor missing or duplicated');
-  candidate=candidate.slice(0,testSendStart)+testSendFn.replace(bodyAnchor,testSendGuard+'\\n'+bodyAnchor)+candidate.slice(testSendEnd);
+  candidate=candidate.slice(0,testSendStart)+testSendFn.replace(bodyAnchor,testSendGuard+'\n'+bodyAnchor)+candidate.slice(testSendEnd);
 }
 const safeTestSendStart=candidate.indexOf(testSendName),safeTestSendEnd=candidate.indexOf('\n__name(handleWhatsAppTestSend,',safeTestSendStart);
 let safeTestSend=candidate.slice(safeTestSendStart,safeTestSendEnd);
 safeTestSend=safeTestSend.replace('return json({ ok: false, message: providerMessage, provider_response: data }, 400);','return json({ ok: false, message: \"No se pudo enviar la prueba de WhatsApp\", provider_code: data?.error?.code || null }, 400);');
-safeTestSend=safeTestSend.replace('    destination,\\n    template_name: templateName,\\n    provider_message_id: providerMessageId,\\n    provider_response: data','    destination_masked: maskPhone(destination),\\n    template_name: templateName,\\n    provider_message_id: providerMessageId');
+safeTestSend=safeTestSend.replace('    destination,\n    template_name: templateName,\n    provider_message_id: providerMessageId,\n    provider_response: data','    destination_masked: maskPhone(destination),\\n    template_name: templateName,\\n    provider_message_id: providerMessageId');
 assert.ok(!safeTestSend.includes('provider_response: data'),'Provider response must not be returned to the caller');
 candidate=candidate.slice(0,safeTestSendStart)+safeTestSend+candidate.slice(safeTestSendEnd);
 
