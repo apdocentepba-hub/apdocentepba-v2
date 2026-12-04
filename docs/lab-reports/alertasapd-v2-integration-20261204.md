@@ -117,3 +117,15 @@ Actualización del informe de QA: en la rama `lab/alertasapd-functional-regressi
 **Avance verificable:** compatibilidad de etiquetas y permiso explícito, 100% en pruebas estáticas/funcionales locales; experiencia integral en navegador, pendiente. El filtro y editor siguen requiriendo plan autenticado y vigente. El acceso Gratis no se alteró: continúa pendiente la decisión APD-003 del Documento Maestro. Sin acceso navegador, mensajes de proveedor, DB real ni despliegue; el sitio publicado sigue sin estos cambios.
 
 **Reversión:** revertir solo en la rama de laboratorio, en orden inverso, el test `ae4060c` y los commits `f86b3d4`, `0881e8f`, `491aa89`, `1f5e143`, `345e812`, `d907036`, `c9e27f7`, `886c681`, `8c36424` y `4a6e46f`. No alterar integration, main ni producción.
+
+## Regresión de campanita y descripción heredada — 04/12/2026
+
+**Correcciones adicionales:** agregué una prueba al renderer existente del filtro de compatibilidad horaria: como `switch` accesible, alterna el filtro; muestra acción para cargar horarios; deshabilita el interruptor si no hay jornada; y se oculta ante permiso no verificado. En `app_v2.js`, el código de una suscripción heredada ahora prevalece sobre la descripción comercial antigua que pudiera devolver el catálogo, para no mostrar límites obsoletos ni prometer WhatsApp futuro. Se mantiene el mismo gate de plan.
+
+**Pruebas locales sobre blobs exactos:** compatibilidad de editor/Preferencias 3/3; filtro y contradicciones 8/8; campanita y estado accesible 3/3; entitlement Free/Completo/Trial/legacy 8/8; logout 8/8; copy/permisos 3/3; contrato UI Telegram 9/9; proyección de Preferencias/plan 8/8. **Total acumulado: 50/50 PASS.** `node --check` PASS para app, editor, Telegram y comparador. No Actions; API devuelve cero ejecuciones para el head revisado.
+
+**Avance verificable:** campanita y editor, 100% en pruebas Node locales; verificación de interfaz navegador y móvil sigue pendiente. Las suites confirmaron que Gratis, plan expirado y permiso no verificado no obtienen planificador; Completo/Trial se habilitan solo con snapshot autenticado, estado y fecha vigentes.
+
+**Limitación vigente:** el acceso del plan Gratis sigue definido como pendiente APD-003 del Documento Maestro. La rama es solo laboratorio; el sitio publicado no refleja cambios y no se hizo despliegue ni prueba contra el Worker/proveedor real.
+
+**Reversión de esta tanda:** revertir solo en la rama agregadora, en orden inverso, `a126979`, `ed86919`, `9f929e9`, `909af27`. Para la tanda anterior, usar la secuencia ya documentada en la sección previa.
