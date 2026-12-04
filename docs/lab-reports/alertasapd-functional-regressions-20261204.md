@@ -33,7 +33,7 @@
 
 ## Pruebas y resultados
 
-- Tests ejecutados durante esta tarea: **0**. No ejecuté suites locales ni workflows hospedados.
+- No ejecuté pruebas desde esta sesión ni workflows hospedados. El coordinador reportó en su snapshot temporal una ejecución offline de las dos suites (`test-apd-email-cron-timezone.mjs` y `test-apd-email-entitlement-matrix.mjs`): **7/7 PASS** tras corregir tres escapes de extracción en la matriz. Es evidencia del snapshot corregido; no es un run hospedado.
 - El workflow editado usa runner estándar Ubuntu, Node 22, checkout sin persistencia de credenciales y modo snapshot/offline; el YAML incluye tests y comandos `--snapshot-only`. No se creó PR ni run nuevo para esta rama.
 - Evidencia CI preexistente en el head de PR #361 (no valida estos cambios posteriores):
   - Logout frontend candidato: run [47244800365](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800365), éxito.
@@ -61,7 +61,7 @@
 
 - Ejecutar el workflow offline en una futura revisión autorizada, sin reintentos de los checks hospedados que el auto-review rechazó.
 - Confirmar con el dueño de producto si FREE debe recibir email: el candidato revisado deja pasar cualquier plan con estado activo y fecha vigente, pero no define la política comercial esperada.
-- Ejecutar localmente la nueva matriz offline cuando haya checkout disponible; no lanzar workflow hospedado como parte de esta tarea.
+- Si se requiere, repetir la validación offline desde un checkout de la rama; no lanzar workflow hospedado como parte de esta tarea.
 - Obtener el candidato staged/activo exacto para probar su guard targeted de opt-out; la versión activa no estuvo disponible en esta revisión.
 - Obtener evidencia comparable de Worker activo solo mediante un flujo autorizado; los checks existentes estaban skipped y no prueban la fuente activa.
 
