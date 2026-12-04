@@ -85,7 +85,7 @@ const legacyPdAuth=[
   '  const bearer = pdGetBearerToken(request);',
   '  const hinted = String(body?.user_id || url?.searchParams?.get(\"user_id\") || \"\").trim();',
   '  if (bearer && hinted && bearer !== hinted) {',
-  '    throw new Error(\"La sesi\\\\xF3n no coincide con el user_id enviado\");',
+  '    throw new Error(\"La sesi\\xF3n no coincide con el user_id enviado\");',
   '  }',
   '  return bearer || hinted;',
   '}'
@@ -96,7 +96,7 @@ const securePdAuth=[
   '  const userId = String(authUser?.id || \"\").trim();',
   '  if (!userId) return \"\";',
   '  const hinted = String(body?.user_id || url?.searchParams?.get(\"user_id\") || \"\").trim();',
-  '  if (hinted && hinted !== userId) throw new Error(\"La sesi\\\\xF3n no coincide con el user_id enviado\");',
+  '  if (hinted && hinted !== userId) throw new Error(\"La sesi\\xF3n no coincide con el user_id enviado\");',
   '  return userId;',
   '}'
 ].join('\n');
@@ -114,15 +114,14 @@ for(const [oldCall,newCall,expected] of callsitePairs){
   if(count===expected)candidate=candidate.split(oldCall).join(newCall);
   else if(candidate.split(newCall).length-1!==expected)throw new Error('Unexpected identity callsite count');
 }
-
 const testSendName='async function handleWhatsAppTestSend(request, env) {';
 const testSendStart=candidate.indexOf(testSendName),testSendEnd=candidate.indexOf('\n__name(handleWhatsAppTestSend,',testSendStart);
 assert.ok(testSendStart>=0&&testSendEnd>testSendStart,'Missing WhatsApp test-send handler');
 const testSendFn=candidate.slice(testSendStart,testSendEnd);
 const testSendGuard=[
   '  const authUser = await getSessionUserByBearer(env, request);',
-  '  if (!authUser?.id) return json({ ok: false, message: \"No autenticado\" }, 401);',
-  '  if (!authUser.es_admin) return json({ ok: false, message: \"No autorizado\" }, 403);'
+  '  if (!authUser?.id) return json({ ok: false, message: "No autenticado" }, 401);',
+  '  if (!authUser.es_admin) return json({ ok: false, message: "No autorizado" }, 403);'
 ].join('\n');
 if(testSendFn.includes(testSendGuard)){
   // Already restricted to authenticated administrators.
@@ -133,10 +132,9 @@ if(testSendFn.includes(testSendGuard)){
 }
 const safeTestSendStart=candidate.indexOf(testSendName),safeTestSendEnd=candidate.indexOf('\n__name(handleWhatsAppTestSend,',safeTestSendStart);
 let safeTestSend=candidate.slice(safeTestSendStart,safeTestSendEnd);
-safeTestSend=safeTestSend.replace('return json({ ok: false, message: providerMessage, provider_response: data }, 400);','return json({ ok: false, message: \"No se pudo enviar la prueba de WhatsApp\", provider_code: data?.error?.code || null }, 400);');
-safeTestSend=safeTestSend.replace('    destination,\n    template_name: templateName,\n    provider_message_id: providerMessageId,\n    provider_response: data','    destination_masked: maskPhone(destination),\\n    template_name: templateName,\\n    provider_message_id: providerMessageId');
+safeTestSend=safeTestSend.replace('return json({ ok: false, message: providerMessage, provider_response: data }, 400);','return json({ ok: false, message: "No se pudo enviar la prueba de WhatsApp", provider_code: data?.error?.code || null }, 400);');
+safeTestSend=safeTestSend.replace('    destination,\n    template_name: templateName,\n    provider_message_id: providerMessageId,\n    provider_response: data','    destination_masked: maskPhone(destination),\n    template_name: templateName,\n    provider_message_id: providerMessageId');
 candidate=candidate.slice(0,safeTestSendStart)+safeTestSend+candidate.slice(safeTestSendEnd);
-
 const sweepName='async function runWhatsAppAlertsSweep(env, options = {}) {';
 const start=candidate.indexOf(sweepName),end=candidate.indexOf('\n__name(',start);
 assert.ok(start>=0&&end>start,'Missing WhatsApp sweep');
@@ -178,3 +176,4 @@ const output='tmp/apd-private-channel-status-candidate/worker_hotfix.mjs';
 fs.mkdirSync(path.dirname(output),{recursive:true});
 fs.writeFileSync(output,candidate);
 console.log('Built isolated channel security candidate. No accounts, notifications, or production worker changed.');
+
