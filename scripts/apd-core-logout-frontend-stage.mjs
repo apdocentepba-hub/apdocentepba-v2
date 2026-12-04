@@ -1,11 +1,25 @@
-// Generate the reviewed logout frontend candidate in memory; never write release assets.
+// Generate a reviewed logout frontend candidate in memory; never write release assets.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import vm from 'node:vm';
-const gitBlob=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\0').update(s).digest('hex');
+const gitBlob=s=>createHash('sha1').update('blob '+Buffer.byteLength(s)+'\\0').update(s).digest('hex');
+const baseline={source:'96709cf45712fa5378e3040c3a490df74ccc9d74',index:'adc7b86bb9fd06f75a2befb5d75af64199a06393'};
+const integrated={source:'6152e6ef386a6dc75d6a0c2dfb77d1f38e6cef52',index:'0fa8ccd7ad349ec4c9cde1a733cdc874b6ab5946'};
 export function stageCoreLogoutFrontend(source,index){
- assert.ok(gitBlob(source)==='96709cf45712fa5378e3040c3a490df74ccc9d74','Unreviewed auth asset');
- assert.ok(gitBlob(index)==='adc7b86bb9fd06f75a2befb5d75af64199a06393','Unreviewed index');
+ const sourceBlob=gitBlob(source),indexBlob=gitBlob(index);
+ if(sourceBlob===integrated.source&&indexBlob===integrated.index){
+  for(const anchor of [
+   'const logoutPending = new Map();',
+   "const bearer = getAuthBearer();",
+   "clearAuthSession();",
+   "fetch(WORKER_URL + '/api/account/logout'",
+   "credentials: 'omit'"
+  ])assert.ok(source.includes(anchor),'Integrated logout behavior drift: '+anchor);
+  assert.ok(index.includes('auth_session_patch.js?v=4'),'Integrated auth cache marker drift');
+  new vm.Script(source);
+  return {script:source,html:index,scriptSha256:createHash('sha256').update(source).digest('hex'),htmlSha256:createHash('sha256').update(index).digest('hex'),approvedForDeploy:false,mode:'already_hardened'};
+ }
+ assert.ok(sourceBlob===baseline.source&&indexBlob===baseline.index,'Unreviewed auth/index assets');
  const old=`  const originalLogout = window.logout;
   if (typeof originalLogout === 'function') {
     window.logout = function patchedLogout(...args) {
@@ -59,8 +73,7 @@ export function stageCoreLogoutFrontend(source,index){
  const script=source.replace(old,next);
  assert.ok(script.replace(next,old)===source,'Unexpected script modifications');
  new vm.Script(script);
- const marker='auth_session_patch.js?v=3';
- assert.ok(index.split(marker).length===2,'Cache marker drift');
- const html=index.replace(marker,'auth_session_patch.js?v=4');
- return {script,html,scriptSha256:createHash('sha256').update(script).digest('hex'),htmlSha256:createHash('sha256').update(html).digest('hex'),approvedForDeploy:false};
+ assert.ok(index.split('auth_session_patch.js?v=3').length===2,'Cache marker drift');
+ const html=index.replace('auth_session_patch.js?v=3','auth_session_patch.js?v=4');
+ return {script,html,scriptSha256:createHash('sha256').update(script).digest('hex'),htmlSha256:createHash('sha256').update(html).digest('hex'),approvedForDeploy:false,mode:'staged'};
 }
