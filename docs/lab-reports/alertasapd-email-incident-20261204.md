@@ -60,3 +60,39 @@ Obtener, con acceso de solo lectura y sin exponer destinatarios, el intervalo de
 ## Reversión
 
 El único archivo nuevo de esta actualización es este informe. Revertir el commit que lo agrega en `lab/alertasapd-security-review-20261203` o descartar esa rama. No requiere cambios de código, base de datos, proveedor, Worker, Actions, integración ni producción.
+
+
+## Ampliación: SELECT acotado por cuenta y franjas (2026-12-04)
+
+### Alcance y minimización
+
+Se consultó la cuenta indicada por el usuario mediante SELECT en el proyecto Supabase de APDocentePBA. Las consultas devolvieron únicamente conteos, flags, plan/estado y marcas de tiempo. No se seleccionaron ni leyeron hash de contraseña, nombre, UUID, email, dirección de destino, cuerpos de correo, payloads ni valores de `provider_response`; para estos últimos sólo se contó si la columna era NULL o no. No se leyeron filas de otros destinatarios. No hubo escrituras.
+
+### Resultados
+
+- La cuenta coincide con una fila activa. Existe una fila de preferencias y ambas banderas `alertas_activas` y `alertas_email` son `true`.
+- La suscripción tiene una fila con `status=ACTIVE` en mayúsculas, `plan_code=INSIGNE`, `trial_ends_at=2026-05-03 14:22:37 UTC` y `current_period_ends_at=2100-05-31 22:50:34 UTC`. Se comprobó explícitamente: 1 fila con `ACTIVE`, 0 con `active` exacto en minúscula, 1 al comparar sin distinguir mayúsculas. La consulta final no filtró por minúsculas, evitando excluirla. La fila indica estado activo en la BD, pero `INSIGNE` es un código legado y no basta por sí solo para afirmar qué entitlement efectivo aplica en la lógica comercial vigente.
+- En `notification_delivery_logs`, los registros agregados de `sent_alert_digest` suman 616 y los 616 tienen `provider_message_id` presente; su última marca es 2026-12-03 09:01:37.988767 UTC (06:01:37.988767 ART). Es evidencia de acuses/IDs históricos registrados, no confirmación de entrega al buzón. Hubo 3 filas históricas `sending_alert_digest` sin `provider_message_id`, la más reciente del 2026-10-30 21:00:35 UTC; ninguna cae en la ventana analizada. También hay 1 `sent_initial` histórico con ID de proveedor.
+- En las ventanas locales 2026-12-03 18:00–19:00 ART, 22:00–23:00 ART y 2026-12-04 06:00–07:00 ART no hay filas email de `notification_delivery_logs` ni filas de `alert_notifications`. Tampoco hay filas email de `notification_delivery_logs` desde el inicio de la revisión ampliada (2026-12-03 18:00 ART) hasta 2026-12-04 11:25 ART.
+- No hay filas de email para esta cuenta en `pending_notifications`, en ningún estado. Esto incluye cero pendientes y cero errores registrados en esa cola.
+- `user_offer_state` tiene 525 filas asociadas; 7 figuran activas y las 7 tienen `first_emailed_at` y `last_emailed_at` nulos. No se consultó `offer_payload`. Es una señal para revisar el filtro de elegibilidad y el flujo de barrido, pero no prueba que las 7 ofertas debieran haber generado correos.
+- El log unificado de Supabase mostró actividad agregada de proyecto en el intervalo, pero no es log de entrega de Brevo ni proporciona correlación segura por esta cuenta; no se leyó contenido de log con datos personales.
+
+### Conclusión de cuenta
+
+Se confirma **ausencia de un despacho registrado para esta cuenta** en las tres franjas, con preferencias de email activas y una suscripción que figura `ACTIVE`. Los registros disponibles muestran acuses históricos hasta las 06:01 ART del 03/12, antes del corte reportado. No hay cola pendiente/error ni acuse de proveedor posterior al corte en las tablas revisadas. Esto no prueba una falla del proveedor: no hay una solicitud de envío registrada para estas franjas que permita atribuirle un rechazo o rebote. La ausencia de fila tampoco descarta por sí sola una llamada que hubiera ocurrido sin registrarse.
+
+No se confirma si la causa fue falta de ofertas elegibles, filtro comercial, cron omitido, interrupción antes de registrar el intento o instrumentación incompleta. Los flags no explican el faltante y el plan legado requiere validar la semántica del entitlement en el Worker activo.
+
+### Consultas, pruebas y errores
+
+- Solo consultas SELECT de agregación sobre `users`, `user_preferences`, `user_subscriptions`, `notification_delivery_logs`, `alert_notifications` y `pending_notifications`; SELECT agregado adicional sobre `user_offer_state`. No se ejecutaron tests, Actions, Worker/proveedor, ni envíos.
+- Las franjas consultadas corresponden a 21:00–22:00 UTC del 03/12, 01:00–02:00 UTC del 04/12, y 09:00–10:00 UTC del 04/12.
+- Un intento inicial de consultar metadatos del log unificado mediante `system.columns/currentDatabase()` fue rechazado por la superficie ClickHouse restringida. No accedió a filas de la cuenta ni modificó datos; se continuó con una consulta agregada permitida y sin valores personales.
+- Avance: 100% de las consultas delimitadas a esta cuenta/franjas ejecutadas; 0% de atribución de causa raíz. Resultado verificable: ninguna fila de despacho/cola en las ventanas y flags de email habilitados.
+
+### Pendientes y reversión de esta ampliación
+
+Correlacionar el registro de cron Worker activo y los filtros de elegibilidad con la hora de corte; después revisar los eventos de proveedor sólo si existe un ID de mensaje de ese período. Mantener la revisión de cualquier proveedor en agregados, sin cuerpos, destinos ni respuestas crudas. No reencolar ni enviar hasta aclarar si existió intento previo y su idempotencia.
+
+Esta ampliación sólo modifica el informe. Revertir el commit que la agrega a la rama lab o descartar la rama; no necesita rollback de datos ni infraestructura.
