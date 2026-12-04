@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import {stageWhatsAppSweepEntitlement} from './apd-whatsapp-sweep-entitlement-stage.mjs';
+import {stageWhatsAppInboundPolicy} from './apd-whatsapp-inbound-policy-stage.mjs';
 
 const source='worker-live/worker_hotfix.js';
 const base=fs.readFileSync(source,'utf8');
@@ -206,6 +207,7 @@ if(candidate.includes(duplicateDigestSweep))candidate=candidate.replace(duplicat
 else if(candidate.split('if (path === "/test-digest" && request.method === "GET") {').length!==2)
   throw new Error('Unexpected duplicate test-digest route state');
 candidate=stageWhatsAppSweepEntitlement(candidate).candidate;
+candidate=stageWhatsAppInboundPolicy(candidate).candidate;
 // Publish an innocuous version marker so the release can reliably detect
 // propagation of this exact code across Cloudflare edges before finalizing.
 const publicVersionAnchor='        version: HOTFIX_VERSION,\n        worker_version: env.WORKER_URL || "ancient-wildflower-cd37"';
