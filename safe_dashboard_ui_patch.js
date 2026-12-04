@@ -93,28 +93,12 @@
  function trimLegacyUiNoise() { byId('panel-market-banner')?.remove(); byId('panel-quick-actions')?.remove(); byId('panel-premium-reasons')?.remove(); byId('panel-safe-quicknav')?.remove(); byId('btn-logout')?.remove(); byId('panel-pid-lookup-card')?.remove(); removeCardByBodyId('panel-backfill-provincia'); removeCardByBodyId('panel-historial'); removeCardByBodyId('panel-radar-provincia'); removeCardByBodyId('panel-historico-docente'); }
  function loadUsefulPatches() { ensureScript('channel_persistence_hotfix.js?v=1', 'apd-channel-persistence-hotfix-loader'); }
 
-function textOf(id){ return String(byId(id)?.textContent || ''); }
-function isInsigneUser(){ return /\bINSIGNE\b|Plan\s+Insigne|PLAN\s+INSIGNE/i.test([textOf('panel-plan'),textOf('panel-datos-docente'),textOf('panel-preferencias-resumen'),textOf('panel-canales')].join(' ')); }
-function leafTextReplace(root, matcher, text){ if(!root) return; root.querySelectorAll('*').forEach(el => { if(el.children.length) return; const current = String(el.textContent || '').trim(); if(current && matcher.test(current)) el.textContent = text; }); }
-function rewriteSummaryLine(root,label,value){ if(!root) return; let found=false; root.querySelectorAll('p,div,li').forEach(el=>{ if(el.children.length) return; const current=String(el.textContent||'').trim(); if(new RegExp('^'+label+':','i').test(current)){ el.innerHTML='<strong>'+label+':</strong> '+value; found=true; } }); if(!found) root.insertAdjacentHTML('beforeend','<p><strong>'+label+':</strong> '+value+'</p>'); }
-function fixInicioChannelCopy(){
-  if(!isInsigneUser()) return;
-  const canales = byId('panel-canales');
-  const resumen = byId('panel-preferencias-resumen');
-  rewriteSummaryLine(resumen,'Telegram','Incluido en Insigne');
-  rewriteSummaryLine(resumen,'WhatsApp','Incluido en Insigne');
-  if(canales){
-    leafTextReplace(canales,/^No incluido$/i,'Incluido en Insigne'); leafTextReplace(canales,/^Solo disponible en Insigne$/i,'Incluido en Insigne'); leafTextReplace(canales,/^En preparación$/i,'Incluido en Insigne'); leafTextReplace(canales,/^Según plan$/i,'Incluido en Insigne');
-    leafTextReplace(canales,/Telegram aún no disponible en este plan\.?/i,'Telegram incluido en tu plan Insigne. Abrí el bot desde Preferencias para conectarlo.'); leafTextReplace(canales,/Telegram no está habilitado\.?/i,'Telegram incluido en tu plan Insigne. Abrí el bot desde Preferencias para conectarlo.'); leafTextReplace(canales,/WhatsApp en preparación\.?/i,'WhatsApp incluido en tu plan Insigne. Funciona por consulta manual: escribí ALERTAS en el bot.'); leafTextReplace(canales,/WhatsApp no está habilitado\.?/i,'WhatsApp incluido en tu plan Insigne. Funciona por consulta manual: escribí ALERTAS en el bot.'); leafTextReplace(canales,/WhatsApp queda reservado.*$/i,'WhatsApp incluido en tu plan Insigne. Funciona por consulta manual: escribí ALERTAS en el bot.');
-  }
-}
 function fixGlobalVisibleCopy(){
   const hero = document.querySelector('.hero-eyebrow'); if(hero && /Beta abierta/i.test(hero.textContent || '')) hero.textContent='🎯 Alertas docentes para APD de la Provincia de Buenos Aires';
   document.querySelectorAll('.card-lbl').forEach(el=>{ const t=String(el.textContent||'').trim(); if(/Backfill provincial/i.test(t)) el.textContent='🛠️ Actualización provincial'; });
   const reset = byId('btn-provincia-reset'); if(reset && reset.textContent.trim()==='Reset') reset.textContent='Reiniciar';
-  const pidHint = byId('panel-listados-pid-card')?.querySelector('.prefs-hint'); if(pidHint && !/Insigne/i.test(pidHint.textContent||'')) pidHint.textContent='Consulta de puntaje por DNI, listado y año. Función disponible según tu plan; el acceso completo corresponde al plan Insigne.';
+  const pidHint = byId('panel-listados-pid-card')?.querySelector('.prefs-hint'); if(pidHint) pidHint.textContent='Consulta de puntaje por DNI, listado y año. La disponibilidad depende de tu plan vigente.';
   document.querySelectorAll('a[href="./soporte-beta.html"]').forEach(a=>a.setAttribute('href','./soporte.html'));
-  fixInicioChannelCopy();
 }
 
   function bindDynamicPanelEvents() {
