@@ -9,7 +9,7 @@ Rama agregadora descartable basada en `integration/apd-stabilization-offline-202
 - Frontend: `lab/alertasapd-frontend-hardening-20261204`, HEAD `84ca68680e76f1f30bcd1f49a9c75026a840294c`, 8 commits/0 detrás. Corrige registro, login, logout y copy Gratis/Completo. Readback confirma import real del comparador y cache bust. `app_v2.js` parsea. Sin prueba de navegador/mobile.
 - QA/regresiones: `lab/alertasapd-functional-regressions-20261204`, HEAD `ab2d549a0187be455cb8edf898a6f1bd33824f88`, 15 commits/0 detrás. Casos horario UTC→ART, matriz email y filtro por carga modular. Suites locales sintéticas: **7/7 PASS** email/timezone y **8/8 PASS** consistencia de horarios. No Actions. El snapshot no contiene `/api/account/schedule`; el builder de esa ruta carece de fingerprint encadenado. El filtro local no prueba elegibilidad legal ni reloj docente oficial de tarde.
 - Canales/cuentas: `lab/alertasapd-core-stabilization-20261204`, HEAD `c897f2a30988a4accacf225f6f5948258df9cd21`, 19 commits/0 detrás. Sesión validada, gates WhatsApp/admin/HMAC/entitlement; suite de canal **17/17 PASS**, otras suites relacionadas **17/17 PASS**. La composición Core V2→acceso comercial→trial, redacción de registro y logout pasó **16/16** escenarios sintéticos y produce TRIAL_14D para altas nuevas.
-- Telegram: `lab/alertasapd-telegram-secure-link-20261204`, HEAD `1eea1c689ba983d3be0bb79007e2aab012d1de0d`, 16 commits/0 detrás. Wrapper sobre el Worker candidato intercepta link, webhook y status, elimina el bot_link UUID heredado y delega rutas restantes; suite **17/17 PASS**, red con 0 llamadas. No conectado a runtime activo/UI y no prueba la migración SQL.
+- Telegram: `lab/alertasapd-telegram-secure-link-20261204`, HEAD `1eea1c689ba983d3be0bb79007e2aab012d1de0d`, 16 commits/0 detrás. Wrapper sobre el Worker candidato intercepta link, webhook y status, elimina el bot_link UUID heredado y delega rutas restantes. En el agregado el coordinador detectó que status delegaba sin autenticar; lo corrigió en `scripts/build-apd-telegram-secure-link-candidate.mjs` y agregó regresiones para sesión ausente, inactiva y `user_id` ajeno. Suite offline completa actualizada: **19/19 PASS**, 0 llamadas de red. No conectado a runtime activo/UI y no prueba la migración SQL.
 - Auditoría de seguridad: `lab/alertasapd-security-review-20261204`; 10/10 áreas del snapshot revisadas. No atribuye hallazgos al Worker activo porque el hash difiere.
 
 ## Verificaciones locales
@@ -17,7 +17,7 @@ Rama agregadora descartable basada en `integration/apd-stabilization-offline-202
 - Email y timezone: **7/7 PASS**.
 - Consistencia del filtro por carga docente: **8/8 PASS**, perfil sintético M1/T0; la tarde sin reloj oficial queda sin verificar.
 - Canal privado: **17/17 PASS**; suites offline complementarias **17/17 PASS**.
-- Telegram wrapper/link: **17/17 PASS** y sin red.
+- Telegram helper + adapter + Worker candidate hash-pinned: **19/19 PASS** y sin red, incluida la regresión de autorización de status.
 - Cuenta/registro/login/logout: **16/16 PASS**, incluye trial comercial correcto y revocación selectiva; `externalNetwork=false`, `productionWrites=0`, `scheduledInvoked=false`.
 - Worker histórico: `apd-worker-composition --snapshot-only` PASS en 3 etapas, source SHA `335a62e1ab6127cf50b38000845766c7d7d5e2c314e2e002e996e41ace146a9c`, output `18e7c44e9f8cf03d0775fc59fd74c26a253063499ea82dc291cc16120665be18`. El snapshot no incluye las rutas schedule/diary del runtime actual; no es un candidato desplegable ni el Worker activo.
 - Los push-run lookups consultados para las ramas lab devolvieron cero Actions hosted.
@@ -25,7 +25,7 @@ Rama agregadora descartable basada en `integration/apd-stabilization-offline-202
 ## Pendientes que bloquean el cierre V2
 
 - El módulo/hash exacto del Worker activo sigue sin source exportado. Para `ayegrz@gmail.com`, correlacionar selector por cuenta y eventos de Brevo; la falta de fila no confirma intento ni entrega.
-- Instalar el wrapper Telegram en runtime/UI de staging y verificar RPC, atomicidad, RLS y permisos `service_role` en PostgreSQL 17. WhatsApp necesita pruebas de recepción/envío/permisos con configuración Meta de ensayo.
+- Montar el wrapper Telegram autenticado en runtime/UI de staging y verificar RPC, atomicidad, RLS y permisos `service_role` en PostgreSQL 17. La prueba local cubre status y vínculo sobre Worker candidato, pero no servicios reales. WhatsApp necesita pruebas de recepción/envío/permisos con configuración Meta de ensayo.
 - Confirmar con producto la política de email para FREE.
 - Validar registro/login/logout y frontend móvil en staging real; los resultados sintéticos no lo sustituyen.
 - Custodia externa del backup reciente: el artefacto de 603,177,273 bytes supera el límite del conector de 512 MiB. El respaldo anterior en Drive quedó intacto.
