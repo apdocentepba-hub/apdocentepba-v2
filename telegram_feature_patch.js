@@ -61,6 +61,86 @@
     return `<a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label || 'Abrir WhatsApp')}</a>`;
   }
 
+  const TELEGRAM_LINK_ENDPOINT = '/api/telegram/link';
+  const TELEGRAM_START_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+  function normalizedTelegramBotUsername(raw) {
+    const username = String(raw || '').trim().replace(/^@+/, '');
+    return /^[A-Za-z0-9_]{5,32}$/.test(username) ? username : '';
+  }
+
+  function telegramConnectionActionHtml(status, label, connected) {
+    if (status?.link_endpoint === TELEGRAM_LINK_ENDPOINT) {
+      const botUser = normalizedTelegramBotUsername(status?.bot_username);
+      if (!botUser) return '';
+      if (connected) {
+        const href = `https://t.me/${botUser}`;
+        return `<a class="btn btn-outline" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label || 'Abrir bot')}</a>`;
+      }
+      return `<button type="button" class="btn btn-primary" data-telegram-link-action="1" data-telegram-bot="${esc(botUser)}">${esc(label || 'Conectar Telegram')}</button>`;
+    }
+    const botLink = String(status?.bot_link || '').trim();
+    return botLink ? `<a class="btn ${connected ? 'btn-outline' : 'btn-primary'}" href="${esc(botLink)}" target="_blank" rel="noopener noreferrer">${esc(label || (connected ? 'Abrir bot' : 'Conectar Telegram'))}</a>` : '';
+  }
+
+  function telegramConnectionHint(status) {
+    if (status?.link_endpoint === TELEGRAM_LINK_ENDPOINT) {
+      const botUser = normalizedTelegramBotUsername(status?.bot_username);
+      return botUser ? `Al conectar, generamos un enlace temporal al bot @${botUser}. Abrilo y tocá Iniciar dentro de 5 minutos.` : 'No pudimos verificar el nombre del bot anunciado. Actualizá el estado antes de vincular Telegram.';
+    }
+    const botUser = normalizedTelegramBotUsername(status?.bot_username);
+    return botUser ? `Abrí el bot @${botUser}, tocá Iniciar y después ya vas a poder recibir alertas en Telegram.` : 'Telegram está disponible. Abrí el bot y tocá Iniciar para vincular el chat.';
+  }
+
+  function validateTelegramLinkResponse(data, expectedBot) {
+    const botUser = normalizedTelegramBotUsername(expectedBot);
+    if (!botUser || data?.ok !== true || Number(data?.expires_in) !== 300) throw new Error('Enlace de Telegram no verificado');
+    let url;
+    try { url = new URL(String(data?.bot_link || '')); } catch { throw new Error('Enlace de Telegram no verificado'); }
+    if (url.protocol !== 'https:' || url.hostname !== 't.me' || url.port || url.username || url.password || url.hash || url.pathname !== `/${botUser}`) throw new Error('Enlace de Telegram no verificado');
+    const params = [...url.searchParams.entries()];
+    if (params.length !== 1 || params[0][0] !== 'start' || !TELEGRAM_START_TOKEN.test(params[0][1])) throw new Error('Enlace de Telegram no verificado');
+    return url.href;
+  }
+
+  window.APD_telegramConnectionActionHtml = telegramConnectionActionHtml;
+  window.APD_telegramConnectionHint = telegramConnectionHint;
+  window.APD_validateTelegramLinkResponse = validateTelegramLinkResponse;
+
+  let telegramLinkInFlight = false;
+  function bindTelegramLinkAction() {
+    document.addEventListener('click', async event => {
+      const button = event.target?.closest?.('[data-telegram-link-action]');
+      if (!button) return;
+      event.preventDefault();
+      if (button.disabled || telegramLinkInFlight) return;
+      const botUser = normalizedTelegramBotUsername(button.dataset.telegramBot);
+      const getSession = () => String(typeof window.obtenerToken === 'function' ? window.obtenerToken() || '' : '').trim();
+      const session = getSession();
+      if (!botUser || !session || typeof window.workerFetchJson !== 'function') {
+        const note = byId('telegram-pref-note');
+        if (note) note.textContent = 'Tu sesión o el bot no pudieron verificarse. Actualizá el panel e intentá nuevamente.';
+        return;
+      }
+      const originalLabel = button.textContent || 'Conectar Telegram';
+      telegramLinkInFlight = true;
+      button.disabled = true;
+      button.textContent = 'Generando enlace...';
+      try {
+        const result = await window.workerFetchJson(TELEGRAM_LINK_ENDPOINT, { method: 'POST', body: JSON.stringify({}), credentials: 'omit', redirect: 'error', cache: 'no-store' });
+        if (getSession() !== session) throw new Error('La sesión cambió');
+        const href = validateTelegramLinkResponse(result, botUser);
+        window.location.assign(href);
+      } catch {
+        const note = byId('telegram-pref-note');
+        if (note) note.textContent = 'No pudimos generar un enlace temporal verificado. Actualizá el estado e intentá nuevamente.';
+      } finally {
+        telegramLinkInFlight = false;
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
+    });
+  }
   function patchPlanesPayload(data) {
     // Catalog flags are authoritative; do not rewrite commercial entitlements.
     return data;
@@ -221,8 +301,6 @@
     if (!pill || !note || !actions || !mini || !checkbox) return;
 
     const connected = !!status?.connected;
-    const botLink = String(status?.bot_link || '').trim();
-    const botUser = String(status?.bot_username || '').replace(/^@+/, '').trim();
     const masked = String(status?.chat_id_masked || '').trim();
     const user = String(status?.username || '').trim();
     const allowedByPlan = safeAllowed(status, 'telegram');
@@ -251,7 +329,7 @@
       note.textContent = isRequested
         ? 'Telegram quedó listo para enviar alertas automáticas al chat vinculado.'
         : 'Telegram ya está vinculado, pero el canal está apagado en tus preferencias.';
-      actions.innerHTML = botLink ? `<a class="btn btn-outline" href="${esc(botLink)}" target="_blank" rel="noopener noreferrer">Abrir bot</a>` : '';
+      actions.innerHTML = telegramConnectionActionHtml(status, 'Abrir bot', true);
       mini.textContent = [planName ? `Plan: ${planName}` : '', masked ? `Chat: ${masked}` : '', user ? `Usuario: @${user}` : '']
         .filter(Boolean)
         .join(' · ');
@@ -259,10 +337,8 @@
     }
 
     setPill(pill, isRequested ? 'Pendiente de conexión' : 'Disponible', '#fff7ed', '#9a3412', '#fed7aa');
-    note.textContent = botUser
-      ? `Abrí el bot @${botUser}, tocá Iniciar y después ya vas a poder recibir alertas en Telegram.`
-      : 'Telegram está disponible. Abrí el bot y tocá Iniciar para vincular el chat.';
-    actions.innerHTML = botLink ? `<a class="btn btn-primary" href="${esc(botLink)}" target="_blank" rel="noopener noreferrer">Conectar Telegram</a>` : '';
+    note.textContent = telegramConnectionHint(status);
+    actions.innerHTML = telegramConnectionActionHtml(status, 'Conectar Telegram', false);
     mini.textContent = `Incluido en ${planName || 'tu plan'}.`;
   }
 
@@ -394,6 +470,7 @@
           pref.telegram_plan_name = tg.plan_name || tg.plan_code || '';
           pref.telegram_plan_code = tg.plan_code || '';
           pref.telegram_bot_link = tg.bot_link || '';
+          pref.telegram_link_endpoint = tg.link_endpoint || '';
           pref.telegram_bot_username = tg.bot_username || '';
           pref.telegram_chat_id_masked = tg.chat_id_masked || '';
           pref.telegram_username = tg.username || '';
@@ -438,6 +515,7 @@
           plan_name: pref.telegram_plan_name || '',
           plan_code: pref.telegram_plan_code || '',
           bot_link: pref.telegram_bot_link || '',
+          link_endpoint: pref.telegram_link_endpoint || '',
           bot_username: pref.telegram_bot_username || '',
           chat_id_masked: pref.telegram_chat_id_masked || '',
           username: pref.telegram_username || ''
@@ -479,6 +557,7 @@
   }
 
   function boot() {
+    bindTelegramLinkAction();
     let tries = 0;
     const tick = () => {
       tries += 1;
