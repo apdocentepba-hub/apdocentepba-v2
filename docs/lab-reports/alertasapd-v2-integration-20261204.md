@@ -103,3 +103,17 @@ Actualización del informe de QA: en la rama `lab/alertasapd-functional-regressi
 **Errores/limitaciones:** la primera invocación de la prueba local excedió el límite de la línea de comandos de Windows; se aisló el fixture por bloques y se repitieron las pruebas sin fallos. No hubo error funcional en la ejecución final.
 
 **Reversión:** en esta rama únicamente, revertir en orden inverso los commits `fd8d75e`, `a98cd51`, `68a4cd8` y `02083ce`. La rama de integración, main y producción no se modificaron.
+
+## Revisión de copy comercial y permisos de canales — 04/12/2026
+
+**Hallazgo confirmado en el candidato:** `safe_dashboard_ui_patch.js` infería el estado del plan buscando “Insigne” en texto del DOM y podía sobrescribir las etiquetas de Telegram y WhatsApp como incluidas. Ese comportamiento no respetaba el contrato actual de permiso `allowed_by_plan === true`.
+
+**Corrección en laboratorio:** retiré esa inferencia y sus sobrescrituras; el panel queda gobernado por la respuesta explícita de permisos. El identificador histórico continúa aceptado solo como compatibilidad interna y se presenta como “Completo (acceso heredado)”. El editor de horarios tampoco muestra nombres comerciales antiguos. Se subieron cache-busts coordinados para la vista, Telegram y el comparador, y se actualizaron los pins de las regresiones de horario, Telegram y logout.
+
+**Archivos:** `safe_dashboard_ui_patch.js`, `scripts/apd-mi-jornada-ui.mjs`, `telegram_feature_patch.js`, `telegram_live_refresh_patch.js`, `apd_comparador_panel.mjs`, `index.html`, `scripts/test-apd-telegram-link-ui-contract.mjs`, `scripts/apd-alert-schedule-consistency-stage.mjs`, `scripts/apd-core-logout-frontend-stage.mjs`, nueva `scripts/test-apd-commercial-visible-copy.mjs`.
+
+**Pruebas locales sobre blobs de la rama:** copy comercial/permisos **3/3 PASS**; contrato UI Telegram **9/9 PASS**; editor en Preferencias **3/3 PASS**; filtro horario **8/8 PASS**; logout **8/8 PASS**. Total **31/31 PASS**. `node --check` PASS para los parches seguros, Telegram y el comparador. No se corrieron Actions. La primera pasada del nuevo test detectó una expresión regular demasiado escapada; se corrigió y la segunda ejecución completa pasó.
+
+**Avance verificable:** compatibilidad de etiquetas y permiso explícito, 100% en pruebas estáticas/funcionales locales; experiencia integral en navegador, pendiente. El filtro y editor siguen requiriendo plan autenticado y vigente. El acceso Gratis no se alteró: continúa pendiente la decisión APD-003 del Documento Maestro. Sin acceso navegador, mensajes de proveedor, DB real ni despliegue; el sitio publicado sigue sin estos cambios.
+
+**Reversión:** revertir solo en la rama de laboratorio, en orden inverso, el test `ae4060c` y los commits `f86b3d4`, `0881e8f`, `491aa89`, `1f5e143`, `345e812`, `d907036`, `c9e27f7`, `886c681`, `8c36424` y `4a6e46f`. No alterar integration, main ni producción.
