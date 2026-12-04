@@ -207,6 +207,24 @@ test('unconfigured WhatsApp channel sends nothing',async()=>{
  assert.equal(r.reason,'not_configured');
  assert.equal(h.sent.length,0);
 });
+test('email diagnostic routes require admin before invoking senders',()=>{
+ const routeStarts=[
+  'if (path === "/test-mail" && request.method === "GET") {',
+  'if (path === "/test-email-sweep" && request.method === "GET") {',
+  'if (path === "/test-digest" && request.method === "GET") {'
+ ];
+ for(const routeStart of routeStarts){
+  const start=candidate.indexOf(routeStart);
+  assert.ok(start>=0,'Missing '+routeStart);
+  const end=candidate.indexOf('\n      }',start);
+  assert.ok(end>start,'Missing route end '+routeStart);
+  const route=candidate.slice(start,end);
+  assert.ok(route.includes('await requireAdmin(env, request)'),routeStart+' does not require admin');
+  assert.ok(route.indexOf('await requireAdmin(env, request)')<route.indexOf('return await handle'),routeStart+' guard must run before sender');
+ }
+ assert.equal(candidate.split('if (path === "/test-digest" && request.method === "GET") {').length-1,1);
+});
+
 test('canonical Worker remains untouched and current route patch is still present',()=>{
  const hash=fs.readFileSync('worker-live/manifest.json','utf8');
  assert.match(hash,/"sha256"/);
@@ -215,4 +233,3 @@ test('canonical Worker remains untouched and current route patch is still presen
  assert.match(baseline,/const authUser = await getSessionUserByBearer\(env, request\)/);
  assert.match(candidate,/channel_status_security_revision: "channel-authz-v1"/);
 });
-
