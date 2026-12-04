@@ -8,13 +8,13 @@ function extractNamed(name){
   const re=new RegExp('^(?:async )?function '+name+'\\(','gm');
   const matches=[...source.matchAll(re)];
   assert.equal(matches.length,1,'expected a single candidate declaration for '+name);
-  const start=matches[0].index,end=source.indexOf('\\n__name('+name+',',start);
+  const start=matches[0].index,end=source.indexOf('\n__name('+name+',',start);
   assert.ok(end>start,'missing candidate function boundary for '+name);
   return source.slice(start,end);
 }
 function extractGuard(name){
   const start=source.indexOf('function '+name+'(');
-  const end=source.indexOf('\\n}',start);
+  const end=source.indexOf('\n}',start);
   assert.ok(start>=0&&end>start,'missing candidate guard '+name);
   return source.slice(start,end+2);
 }
@@ -25,7 +25,7 @@ const declarations=[
     'reserveEmailDigestDeliveryLog','finishEmailDigestDeliveryLog','extractBrevoMessageId',
     'isSupabaseDuplicateError','enviarMailBrevo','markEmailAlertsAsEmailed','clampInt'
   ].map(extractNamed)
-].join('\\n');
+].join('\n');
 
 const uid='11111111-1111-4111-8111-111111111111';
 const now=Date.parse('2026-12-03T17:00:00Z');
