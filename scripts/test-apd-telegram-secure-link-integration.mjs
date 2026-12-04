@@ -105,7 +105,8 @@ test('link endpoint preflight supports browser Authorization without delegating'
     method:'OPTIONS',headers:{Origin:'https://alertasapd.example', 'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'}
   }));
   assert.equal(response.status,204);
-  assert.equal(response.headers.get('access-control-allow-origin'),'https://alertasapd.example');
+  assert.equal(response.headers.get('access-control-allow-origin'),'*');
   assert.match(response.headers.get('access-control-allow-headers'),/authorization/i);
+  assert.match(response.headers.get('access-control-allow-methods'),/POST/i);
   assert.equal(f.baseCalls.length,0);
 });
