@@ -1,0 +1,23 @@
+name: APD V2 logout frontend candidate (offline)
+on:
+  push:
+    branches: ['integration/apd-stabilization-offline-20261127']
+    paths: ['scripts/apd-core-logout-frontend-stage.mjs','scripts/test-apd-core-logout-frontend.mjs','.github/workflows/apd-core-logout-frontend.yml']
+  pull_request:
+    paths: ['scripts/apd-core-logout-frontend-stage.mjs','scripts/test-apd-core-logout-frontend.mjs','.github/workflows/apd-core-logout-frontend.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/test-apd-core-logout-frontend.mjs
+      - run: node scripts/test-auth-session-regression.mjs
+      - run: git diff --exit-code -- auth_session_patch.js index.html
