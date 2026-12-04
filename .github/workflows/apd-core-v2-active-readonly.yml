@@ -10,20 +10,20 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.event_name == 'push' && github.ref == 'refs/heads/integration/apd-stabilization-offline-20261127' && github.event.before == '41441cc3ede72232f56bb2be9357f7dbe1b122cf'
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.event_name == 'push' && github.ref == 'refs/heads/integration/apd-stabilization-offline-20261127' && github.event.before == '61369316bf53091797e5d668971492fdbda4edc1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f5380b831ad309fad24e7de1a82b3547f8961dac
+          ref: 0ba13610ce102fa410d9c8e5572590bf006cc7b0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Check pinned offline composer
         run: |
-          test "$(git rev-parse HEAD)" = 'f5380b831ad309fad24e7de1a82b3547f8961dac'
+          test "$(git rev-parse HEAD)" = '0ba13610ce102fa410d9c8e5572590bf006cc7b0'
           node --test scripts/test-apd-core-v2-composition.mjs
       - name: Fetch and attest exact active source (GET only)
         env:
@@ -90,6 +90,8 @@ jobs:
           NODE
       - name: Full module account runtime on synthetic services only
         run: node --experimental-vm-modules scripts/apd-core-account-runtime-qa.mjs "$RUNNER_TEMP/apd-v2-core-private/candidate.mjs" --logout
+      - name: Execute exact email sweep with synthetic provider and database
+        run: node scripts/apd-core-email-runtime-qa.mjs "$RUNNER_TEMP/apd-v2-core-private/candidate.mjs"
       - name: Remove transient private source
         if: always()
         run: rm -rf -- "$RUNNER_TEMP/apd-v2-core-private"
