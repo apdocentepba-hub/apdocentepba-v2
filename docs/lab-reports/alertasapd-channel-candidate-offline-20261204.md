@@ -11,7 +11,8 @@
 - `worker-live/manifest.json` declara SHA-256 del módulo base `worker_hotfix.js`: `335a62e1ab6127cf50b38000845766c7d7d5e2c314e2e002e996e41ace146a9c`. El builder compara el hash del archivo con este manifest y aborta ante deriva.
 - Blob Git del builder revisado: `24000bb30bfa1c88b22b7cc290130b57e7508431`.
 - Blob Git del test existente: `2caed61aba34f804e8d8b1b78b04b603aa419b52`.
-- El builder produce `tmp/apd-private-channel-status-candidate/worker_hotfix.mjs`; su hash de salida no se calculó porque el runner no se ejecutó en este entorno.
+- Blob Git de la regresión de sesión añadida: `303b39694d111fd7099611c4aed2f74438e9f568`; blob del runner: `fc38ba6e60103f21049d865f42d55d98cf60c011`.
+- SHA-256 del candidato generado en scratch por el runner: `5be3877c89d84d5e87de79eb589240f34fb36e8852c7fcbf6d969fb9a0742d1a`.
 
 ## Cobertura verificada por inspección
 
@@ -41,9 +42,9 @@ La cobertura previa de sesión era parcial: los harnesses de status y test-send 
 ## Resultados y avance
 
 - Inspección: 4/4 áreas pedidas (test-send, HMAC, verify token, sesión) revisadas.
-- Tests existentes: 15 declaraciones estáticas generan 18 casos al expandir el loop de Telegram/WhatsApp; inspeccionadas, no ejecutadas.
-- Regresiones nuevas: 5 definidas; no ejecutadas.
-- Candidato build/syntax + suite completa: 0 ejecuciones en checkout exacto; estado **pendiente**.
+- Tests existentes: 15 declaraciones estáticas generan 18 casos al expandir el loop de Telegram/WhatsApp; **18/18 PASS**.
+- Regresiones nuevas: **5/5 PASS**: bearer UUID sin sesión no resuelve usuario; sesión vencida se rechaza antes de leer usuario; cuenta inactiva se rechaza; sesión activa devuelve solo el usuario asociado; test-send rechaza bearer UUID antes de leer destino, enviar o registrar.
+- Runner completo ejecutado una vez en scratch aislado: build, syntax check y 23/23 regresiones PASS. No se ejecutó contra DB ni como import del Worker completo.
 - No hubo acceso a datos/secretos/servicios; no hubo red externa, envíos, SQL, deploy ni Actions.
 
 ## Archivos y commits
@@ -54,9 +55,8 @@ La cobertura previa de sesión era parcial: los harnesses de status y test-send 
 
 ## Pendientes
 
-1. Ejecutar `node scripts/run-private-channel-status-candidate-offline.mjs` desde el checkout de esta rama y registrar hashes reales del candidato y resumen exacto de tests.
-2. Añadir, si se requiere cobertura end-to-end, una prueba de `default.fetch` con `fetch` completamente interceptado y fixtures, sin lectura externa; incluir resolución de sesión real y ruta HTTP.
-3. Mantener separado el candidato del wrapper Telegram legado hasta que exista composición/importación explícita y sus rutas sensibles estén cubiertas.
+1. Añadir, si se requiere cobertura end-to-end, una prueba de `default.fetch` con acceso de red completamente interceptado y fixtures, sin lecturas externas; incluir resolución de sesión real y despacho HTTP.
+2. Mantener separado el candidato del wrapper Telegram legado hasta que exista composición/importación explícita y sus rutas sensibles estén cubiertas.
 
 ## Reversión
 
