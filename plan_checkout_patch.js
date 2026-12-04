@@ -14,6 +14,17 @@
     return raw === 'PRO' ? 'PREMIUM' : raw;
   }
 
+  function cataloguePlanLabel(plan, fallback) {
+    const code = normalizePlanCodeSafe(plan?.code || plan?.canonical_code);
+    if (code === 'FREE') return 'Gratis';
+    if (code === 'COMPLETO') return 'Completo';
+    if (code === 'COMPLETO_ANUAL') return 'Completo Anual';
+    if (['INSIGNE', 'INSIGNE_ANUAL', 'SIGNATURE', 'SIGNATURE_ANUAL'].includes(code)) {
+      return code.endsWith('_ANUAL') ? 'Completo Anual (acceso heredado)' : 'Completo (acceso heredado)';
+    }
+    return String(plan?.display_name || plan?.nombre || plan?.code || fallback);
+  }
+
   function canalesBox() { return document.getElementById('panel-canales'); }
   function selectorCard() { return document.getElementById(PLAN_SELECTOR_CARD_ID); }
   function selectorBody() { return document.getElementById(PLAN_SELECTOR_BODY_ID); }
@@ -214,7 +225,7 @@
     }
     const currentPrice = currentPlanPrice(planInfo);
     const targetPrice = Number(plan?.price_ars || 0) || 0;
-    const targetName = String(plan?.display_name || plan?.nombre || plan?.code || 'este plan');
+    const targetName = cataloguePlanLabel(plan, 'este plan');
 
     // The authenticated Worker is the sole source for entitlement status.
     // A definitely expired plan must be eligible for a NEW paid checkout:
@@ -416,7 +427,7 @@
       const current = isCurrentPlan(plan, planInfo);
       const nombre = window.planNombreHumano
         ? window.planNombreHumano(plan, current ? (planInfo?.subscription || {}) : { plan_code: plan?.code || '', status: 'active' })
-        : String(plan?.display_name || plan?.nombre || plan?.code || 'Plan');
+        : cataloguePlanLabel(plan, 'Plan');
       const precio = window.planPrecioHumano
         ? window.planPrecioHumano(plan, current ? (planInfo?.subscription || {}) : { plan_code: plan?.code || '', status: 'active' })
         : String(plan?.price_ars || '');
