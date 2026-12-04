@@ -1,3 +1,21 @@
+# Revalidación del test compuesto Telegram + canales privados
+
+- Fecha: 2026-12-04 (America/Argentina/Buenos_Aires).
+- Rama documental QA: `lab/alertasapd-functional-regressions-20261204`; HEAD previo a esta anotación: `f20489e54160aca4f4c0cc5fdad662a04c9b07bb`.
+- Snapshot agregado probado: rama `lab/alertasapd-v2-integration-20261204`, commit `110e3277bc44828ee7c6e88f9b7facdff9fc27d8`.
+- El test compuesto `scripts/test-apd-telegram-secure-link-worker-candidate.mjs` fue obtenido con `github_fetch_file` para ese commit; SHA esperado y local: `e466e86746fbe9d501bceddb7e68892c4ab04d50`. Las 14 dependencias pinneadas de la closure Telegram conservaron sus hashes; por ejemplo `worker_telegram_hotfix.js` `b0e29b7116f96950356638a60b2b87366114b3e3`, `worker_hotfix.js` `43722a7c470d0fd9bf5f20af762c45e1a22237bc`, `worker.js` `9eed9a96fca798f6652dc49114c32d63afb3318c`.
+- Para la composición offline se copiaron al espejo local los blobs actuales: `scripts/build-private-channel-status-candidate.mjs` `24000bb30bfa1c88b22b7cc290130b57e7508431`, `scripts/test-private-channel-status-candidate.mjs` `2caed61aba34f804e8d8b1b78b04b603aa419b52`, `worker-live/worker_hotfix.js` `95dad32d39decdf241400eee85484588eafb3559` y `worker-live/manifest.json` `245b7083f82dd815f3331a68ebae45045cd39b61`. El builder comprobó la coincidencia del source con el manifest y generó solamente el candidato bajo `tmp/apd-private-channel-status-candidate/`.
+- Sintaxis PASS: `rtk node --check` para wrapper compuesto, integración Telegram, helper Telegram, builder privado y test privado.
+- Ejecuciones PASS en `work/telegram-status-exact-aggregate`: `rtk node --test scripts/test-apd-telegram-secure-link-integration.mjs` (**16/16**); `rtk node --test scripts/test-apd-telegram-link-candidate.mjs` (**7/7**); `rtk node --test scripts/test-apd-telegram-secure-link-worker-candidate.mjs` (**10/10**, incluye el caso de composición); `rtk node scripts/build-private-channel-status-candidate.mjs` (PASS); `rtk node --test scripts/test-private-channel-status-candidate.mjs` (**18/18**). Total de casos de suites: **51/51 PASS**. El wrapper compuesto también invocó el builder y la suite privada de forma anidada.
+- Accesos: cero Actions/workflows, cero DB y cero red real. El test de composición reemplaza `globalThis.fetch` con un fixture que comprueba origen `https://offline.supabase.invalid`; el builder sólo lee fuente/manifest locales. No se alteró la rama agregada ni sus workflows. Los únicos archivos cambiados en esta rama QA son el informe y los archivos en `work/` son espejo temporal fuera del repositorio.
+- Warnings no bloqueantes: Node informa `MODULE_TYPELESS_PACKAGE_JSON` al detectar ESM en `worker_telegram_hotfix.js`; dos suites muestran el log fixture `Falta TELEGRAM_BOT_TOKEN`. Todas las pruebas terminaron sin fallos.
+- Avance verificable: **100% del gate local solicitado** (hash, syntax check, builder y suites requeridas); no equivale a aprobación de Worker activo ni de un workflow hospedado.
+- Pendientes: no ejecutar Actions ni tocar DB/servicios estaba fuera del alcance; tampoco se hizo prueba de navegador ni validación contra Worker activo. Las limitaciones de política comercial y dispatcher documentadas en el cuerpo del informe siguen pendientes.
+- Archivos y decisión: solo se modifica este Markdown en la rama QA. Se aceptó la integración del wrapper únicamente como candidato local con source/manifest exactos y mocks explícitos; no se hizo cambio runtime.
+- Rollback: revertir el commit de este apéndice revierte toda esta actualización; no hay cambios de aplicación que revertir.
+
+---
+
 # Cierre actualizado — estado final de la revisión QA
 
 - Rama QA: `lab/alertasapd-functional-regressions-20261204`.
