@@ -1,59 +1,68 @@
-# Informe de revisión frontend de AlertasAPD
+# Informe de revisión frontend de AlertasAPD — candidato V2
 
 ## Fecha, base y commit
 
-- Fecha de revisión: 2026-12-03 (ART).
+- Fecha: 2026-12-03 (ART).
 - Repositorio: `apdocentepba-hub/apdocentepba-v2`.
-- Rama de informe: `lab/alertasapd-frontend-review-20261203`.
-- Base verificada: `integration/apd-stabilization-offline-20261127`.
-- Commit revisado: `6b420267831d75f716daed0cda40ad789caa94ff`.
-- La rama de informe y la rama base apuntaban a ese mismo commit al iniciar la revisión.
-- PR #361: abierto, draft, mergeable según los metadatos consultados. No se abrió ni modificó un PR.
+- Rama: `lab/alertasapd-frontend-review-20261203`.
+- Base: `integration/apd-stabilization-offline-20261127`, head verificado `6b420267831d75f716daed0cda40ad789caa94ff`.
+- El Documento Maestro confirmó que el candidato backend de revocación ya pasó 16/16 escenarios offline y que el generador web de logout existe; assets `auth_session_patch.js` e `index.html` permanecían sin cambios en el candidato.
+- Candidato frontend en esta rama: stage y suite de pruebas. Último commit de código/pruebas al cerrar la verificación: `2aa903d61c289888396898a09e3e7ca1485a1546`.
+- PR #361 sigue siendo draft; no se abrió un PR para esta rama.
 
 ## Trabajo realizado
 
-- Revisé la página informativa `alertas-apd.html`, el punto de montaje del panel en `index.html` y el renderizado de alertas en `app_v2.js`, todos obtenidos desde la base indicada.
-- Confirmé que el hallazgo de accesibilidad del estado vacío continúa presente en esta base.
-- Consulté en modo lectura el Documento Maestro indicado y el estado de PR #361.
-- No accedí a producción ni a servicios live, datos de usuarios o proveedores externos.
+- Revisé el Documento Maestro y extendí el generador existente `scripts/apd-core-logout-frontend-stage.mjs`; no creé un generador de logout duplicado.
+- El stage transforma en memoria versiones fijadas por Git blob de `auth_session_patch.js`, `index.html`, `app_v2.js` y `mobile_optimizations.css). El candidato conserva `approvedForDeploy: false`.
+- El stage integra el logout con el endpoint de revocación `POST /api/account/logout` ya implementado en backend. El logout local ocurre de inmediato; la solicitud remota usa el bearer existente, no envía body, evita duplicados y presenta aviso si no puede confirmar revocación.
+- Añadí una región de estado separada `aria-live="polite"` para anunciar el número y título de la oferta activa, semántica `role="status"` al estado vacío común y reglas móviles para objetivos táctiles de 44×44 px con foco visible.
+- No edité los assets fuente `index.html`, `app_v2.js`, `auth_session_patch.js` ni `mobile_optimizations.css`; el resultado solo se produce como candidato en memoria.
 
 ## Archivos modificados
 
-- Solo este informe: `docs/lab-reports/alertasapd-frontend-20261203.md`.
-- No se modificó código fuente.
+En esta rama, comparado con la base, el diff contiene solo:
+
+- `docs/lab-reports/alertasapd-frontend-20261203.md` — este informe.
+- `scripts/apd-core-logout-frontend-stage.mjs` — candidato aislado.
+- `scripts/test-apd-core-logout-frontend.mjs` — contrato offline del candidato.
+
+Los assets de producción y backend no se modificaron.
 
 ## Decisiones técnicas
 
-- `alertas-apd.html` es una página informativa con un CTA hacia el registro; la experiencia autenticada se monta en `index.html` y se renderiza desde `app_v2.js`.
-- Hallazgo P2 de accesibilidad: el estado vacío normal se agrega como contenido dinámico sin semántica de anuncio; el estado vacío del filtro de jornada sí declara `role="status"`.
-- Registro el hallazgo como estático y no como defecto validado con lector de pantalla: no realicé pruebas de navegador o tecnologías de asistencia.
+- El contenedor de alertas incluye controles interactivos; por eso no convertí todo `#panel-alertas` en live region. El anuncio del carrusel usa un hermano visualmente oculto, y el mensaje vacío común recibe `role="status"`.
+- Los estados de plan vencido y filtro horario que ya tenían `role="status"`, y el error que ya usa `role="alert"`, conservan sus semánticas.
+- El stage exige hashes Git blob exactos para las cuatro entradas y cambios de cache específicos en el HTML; falla si el origen cambió. Verifica reversibilidad de los cambios acotados y compila los candidatos JS con `vm.Script`.
+- En móvil, los controles de anterior/siguiente y los puntos del carrusel mantienen sus indicadores visuales y reciben áreas táctiles de 44×44 px; se agrega foco visible.
+- El flujo de logout se mantuvo dentro del generador y harness de pruebas existentes. No se tocó backend, despliegue ni servicios live.
 
 ## Pruebas y resultados
 
-- No ejecuté tests, según la instrucción.
-- Evidencia de inspección estática en el commit revisado:
-  - `index.html:258`: `#panel-alertas` no declara `aria-live` ni un rol de estado.
-  - `app_v2.js:1444`: el estado sin coincidencias para el filtro de jornada sí usa `role="status"`.
-  - `app_v2.js:1449-1454`: el estado sin alertas compatibles se crea sin `role="status"`.
-  - El carrusel reescribe el contenido del panel al cambiar de oferta; no observé una región viva en el contenedor.
-- La consulta actual de CI para el head `6b420267831d75f716daed0cda40ad789caa94ff` registra 38 success, 4 skipped, 1 failure y 0 activos. El único fallo fue `APD commercial consolidation policy (offline only)`: `Chrome timeout` en `scripts/test-apd-commercial-browser.mjs`, tras pasar 44/44 subtests previos. Corresponde a consolidación comercial offline, no al módulo de alertas ni al hallazgo frontend, y no es evidencia de un fallo en producción.
-- Los metadatos consultados muestran PR #361 en estado draft, abierto y mergeable; no equivale a aprobación ni despliegue.
+Todas fueron pruebas locales/offline con fetch simulado; no se contactaron servicios externos.
+
+- Ciclo RED: las dos pruebas nuevas fallaron inicialmente sobre el candidato sin anuncios/reglas móviles; las 8 pruebas previas de logout pasaron.
+- Ciclo GREEN: `node --test scripts/test-apd-core-logout-frontend.mjs` — 10/10 aprobadas. Cubre wrapper de logout, endpoint/bearer, deduplicación, timeout y fallos, protección ante login nuevo, región viva, estado vacío y objetivos táctiles.
+- Regresión `node scripts/test-auth-session-regression.mjs` — PASS (`auth session regression contract: OK`).
+- El stage mantuvo `approvedForDeploy: false`; no ejecuté navegador, lector de pantalla ni dispositivo móvil físico.
+- Estado CI informado para el head base: 38 success, 4 skipped, 1 failure y 0 activos. El único fallo registrado fue `APD commercial consolidation policy (offline only)`, un `Chrome timeout` en `scripts/test-apd-commercial-browser.mjs` tras 44/44 subtests previos. Es ajeno al módulo de alertas y a este candidato frontend.
 
 ## Errores
 
-- No se confirmó un error de ejecución.
-- Se identificó un posible problema de anuncio accesible para el estado vacío normal; queda pendiente validarlo con navegador/lector de pantalla.
+- No quedan fallos en las dos suites offline dirigidas.
+- El fallo CI comercial mencionado arriba es independiente y no se atribuye al candidato de alertas.
+- No se validó visualmente el layout ni el anuncio con tecnología de asistencia real.
 
-## Avance de la revisión
+## Avance verificable
 
-- 80%: verifiqué la rama/base, la ruta informativa, el contenedor del panel, el estado vacío común y el del filtro, y registré el resultado. El 20% restante corresponde a verificación interactiva con teclado y tecnologías de asistencia, no realizada.
+- 80%: candidato aislado generado con entradas fijadas; las 10 pruebas del stage y la regresión de sesión pasan. El 20% pendiente es verificación interactiva con teclado, lector de pantalla y viewport móvil real, además de revisión/integración por el agente coordinador.
+- Este porcentaje mide únicamente el alcance frontend de esta rama; no certifica backend live ni preparación de despliegue.
 
 ## Pendientes
 
-- Validar el anuncio de los estados dinámicos y la navegación del carrusel con herramientas de accesibilidad cuando se autorice una prueba interactiva.
-- Si se solicita corregir el hallazgo, hacerlo en una tarea de código separada y conservar la restricción de rama de laboratorio.
-- El agente coordinador consolida el informe en el Documento Maestro; este informe no lo modifica.
+- El agente coordinador debe revisar y consolidar este resultado en el Documento Maestro; este agente no lo modifica.
+- Validar con navegador/lector de pantalla la región de anuncios y con viewport/dispositivo móvil el tamaño/espaciado de los controles, antes de cualquier decisión de publicación.
+- Mantener separado cualquier paso futuro de release; el stage actual no autoriza deploy.
 
 ## Reversión
 
-- Revertir el commit que agrega este archivo en `lab/alertasapd-frontend-review-20261203`, o eliminar únicamente `docs/lab-reports/alertasapd-frontend-20261203.md` de esa rama. La reversión no requiere modificar `integration`, `main` ni producción.
+Revertir en orden inverso los commits de stage/pruebas de esta rama (`2aa903d61c289888396898a09e3e7ca1485a1546`, `ec5d373006820c0d03ccc4f9bd28e98da6c9e3d1`, `68e433928ab356ce3730d34c2c746c8728f83ac6`, `1616928c3ef73461ea36fff76b083c425b8bf34f` y `7d93d3bd27312371d889ad22fbaeda6884361363`) o restaurar esos dos scripts a sus versiones en la base. No revertir la rama base, main ni producción.
