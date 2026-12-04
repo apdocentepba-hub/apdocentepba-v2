@@ -36,6 +36,18 @@
 6. **P2 — La telemetría del cron puede ser incompleta o retrasada.**  
    `recordObservedEmailCron` escribe `worker_runs` con slot, procesados, intentos, enviados, fallidos, omitidos y razones agregadas; también guarda hasta 10 muestras con identificadores en la implementación actual (`14204-14249`). El health check lee las últimas 50 ejecuciones y genera `system_errors` si no encuentra un slot finalizado y limpio (`14151-14196`). El scheduler agenda el registro con `ctx.waitUntil` (`14863-14894`). Obtener filas/logs en ventana temporal y compartir solo agregados; verificar también errores de telemetría/almacenamiento porque ausencia de fila no demuestra ausencia de invocación.
 
+## Revisión del destinatario informado
+
+La dirección informada, `ayegrz@gmail.com`, solo puede recibir el digest si se resuelve a un `user_id` de la aplicación. El flujo inspeccionado selecciona primero IDs desde `user_preferences` donde **ambas** columnas `alertas_activas` y `alertas_email` son true (`worker_hotfix.js:5409-5433`). Si una es false/null, no hay fila o el query falla, la cuenta queda fuera de la selección. En el caso de error de consulta, el catch convierte el resultado en lista vacía (`prefError` queda en el resultado); el sweep devuelve `ok: true` con cero procesados y puede marcar el slot terminado (`5433-5470)). Esto es hipótesis de código, no un dato confirmado sobre esta cuenta.
+
+Para los IDs seleccionados, el flujo requiere que el usuario resuelto esté activo y tenga email (`5650-5685)); resolver plan fallido se convierte en null y se reporta con la misma razón agregada `plan_expired_or_inactive` que un plan no vigente (`resolverPlanUsuario(...).catch(() => null)`, `5687-5707)). También se omite si el refresh ABC falla, si no quedan alertas activas en `user_offer_state`, o si tras normalizar no hay alerta visible (`worker_hotfix.js:5500-5580`, `5710-5860)). La revisión del código no permite saber qué condición cumple este usuario.
+
+En deduplicación, el KV puede omitir a un usuario ya marcado como enviado en ese slot (`email:slot:<slot>:user:<id>:sent`; `5615-5645`); además, la reserva única `email_digest:<slot>:<user>` produce skip si ya se reservó/enviò para ese slot (`5330-5344`, `5874-5926)). Una reserva que quedó en estado `sending_alert_digest` también merece correlación antes de concluir que el correo nunca fue aceptado.
+
+**Comparación con Gmail:** la cuenta de aplicación no se puede verificar contra Gmail desde esta sesión: el inventario del conector Gmail disponible no incluye `ayegrz@gmail.com`. No consulté bandejas ni mensajes. El Worker envía por Brevo; Gmail no interviene en la selección ni en el envío del digest. La falta de conexión Gmail solo impide comprobar recepción, spam, pestañas o reglas del buzón mediante esa API; no demuestra que Brevo no haya aceptado el mensaje.
+
+Para confirmar específicamente la exclusión/inclusión, hace falta una correlación protegida y temporal entre dirección y user ID realizada por quien tenga acceso autorizado a la base, y devolver solo: booleanos de `alertas_activas`/`alertas_email`, estado activo/email-presente, resultado/código agregado de plan, cantidad de alertas elegibles, skip reason, estado del slot, indicadores de dedupe y estado de reserva/acuse. No adjuntar dirección, user ID, payload, oferta ni claves de dedupe en el informe o canales compartidos.
+
 ## Evidencia concreta necesaria para diagnosticar
 
 Ventana inicial: 2026-12-04 01:00 UTC en adelante (equivalente informado a 2026-12-03 22:00 ART), ampliada hacia atrás al menos 30 minutos para ver el cron anterior.
