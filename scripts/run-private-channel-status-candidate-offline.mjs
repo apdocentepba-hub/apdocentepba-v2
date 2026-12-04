@@ -14,7 +14,7 @@ const candidate = path.join(root, 'tmp/apd-private-channel-status-candidate/work
 
 for (const file of [builder, unitTests, sessionTests]) {
   assert.ok(fs.statSync(file).isFile(), 'Required offline candidate file is missing: ' + path.relative(root, file));
-  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /\\bfetch\\s*\\(/, 'Offline runner input must not call fetch(): ' + path.relative(root, file));
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /\bfetch\s*\(/, 'Offline runner input must not call fetch(): ' + path.relative(root, file));
 }
 
 const childEnv = {};
