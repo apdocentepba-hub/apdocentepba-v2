@@ -10,7 +10,7 @@
 
 - Inventarié las suites existentes para auth/logout, sesiones, permisos Telegram/WhatsApp, planes, fechas de vencimiento y entregas de email.
 - Agregué una prueba sintética offline que extrae y ejecuta solo el helper puro de slot horario desde el Worker fuente. Comprueba el mapeo UTC→ART, el cambio de fecha para el slot de las 22 ART, minutos de continuación y horas fuera de ventana.
-- Agregué una matriz offline que extrae `runEmailAlertsSweep` y `isPlanActivo` del candidato `worker-live/worker_hotfix.js` (blob revisado `95dad32d39decdf241400eee85484588eafb3559`). Con dependencias sintéticas, caracteriza FREE, COMPLETO, TRIAL_7D, planes vencidos, error de resolución y opt-out incluso en barrido targeted.
+- Agregué una matriz offline que extrae `runEmailAlertsSweep` y `isPlanActivo` del candidato `worker-live/worker_hotfix.js` (blob revisado `95dad32d39decdf241400eee85484588eafb3559`). Con dependencias sintéticas, caracteriza FREE, COMPLETO, TRIAL_7D, planes vencidos, error de resolución y opt-out en el barrido regular (el filtro de preferencias excluye al usuario antes del provider).
 - Conecté `test-apd-alert-schedule-consistency.mjs` y la nueva prueba de timezone al workflow offline de composición del Worker. Amplié `paths` para que cambios en esos tests y en sus fuentes relevantes activen el workflow por PR.
 - No modifiqué los builders ni pruebas de canal privado que el coordinador reservó, ni el helper de QA de email que está corrigiendo en otra rama.
 
@@ -27,9 +27,9 @@
 - Telegram/WhatsApp tienen pruebas de permisos por plan y estado, ownership y rechazo de casos vencidos, pausados o ambiguos. El helper de entitlement revisado solo cubre esos dos canales.
 - La consistencia del cronograma tenía una prueba existente que no estaba invocada por el workflow revisado; ahora queda en la lista del workflow.
 - La nueva prueba cubre el cálculo del slot de digest en ART sin importar módulos con efectos secundarios ni realizar llamadas de red.
-- Email tiene pruebas existentes de expiración/reserva y del runtime QA, incluida elegibilidad activa/inactiva y opt-out. La nueva matriz observa el contrato del candidato: la compuerta llama a `isPlanActivo`, y las tres fixtures con estado activo y fecha futura (FREE, COMPLETO, TRIAL_7D) pasan; las expiradas y el error de resolución no llegan al proveedor; el opt-out targeted no reserva ni envía. Esto caracteriza el código actual y no establece una política comercial: la implementación no discrimina FREE de COMPLETO en esta compuerta. No alteré `scripts/apd-core-email-runtime-qa.mjs`, reservado al coordinador.
+- Email tiene pruebas existentes de expiración/reserva y del runtime QA, incluida elegibilidad activa/inactiva y opt-out. La nueva matriz observa el contrato del candidato: la compuerta llama a `isPlanActivo`, y las tres fixtures con estado activo y fecha futura (FREE, COMPLETO, TRIAL_7D) pasan la compuerta genérica `isPlanActivo`; las expiradas y el error de resolución no llegan al proveedor; el opt-out queda fuera por la selección normal de `alertas_email=is.true`. Esto caracteriza el código actual y no establece una política comercial: la implementación no discrimina FREE de COMPLETO en esta compuerta. No alteré `scripts/apd-core-email-runtime-qa.mjs`, reservado al coordinador.
 - La suite de email/runtime y las suites añadidas aquí no deben considerarse aprobadas por esta revisión: no se ejecutaron.
-- El candidato exacto está disponible en la rama; la versión del Worker activo no quedó verificada en esta revisión. La matriz no prueba ni afirma comportamiento activo/live.
+- El test deriva el sweep y `isPlanActivo` del candidato versionado en `worker-live/worker_hotfix.js` (blob `95dad32d39decdf241400eee85484588eafb3559`). No se obtuvo la versión del Worker activo. El guard targeted de opt-out agregado por `stageEmailRefreshGuard` no está en ese source raw y no se afirma cobertura de ese candidato staged ni de comportamiento live.
 
 ## Pruebas y resultados
 
@@ -55,13 +55,14 @@
 
 - **Cambios autorizados: 100%** — los tests de timezone y matriz email, su integración al workflow offline y este informe están comprometidos en la rama.
 - **Validación de ejecución de los cambios: 0%** — no se ejecutaron pruebas ni existe un run posterior que confirme los commits de esta rama.
-- **Caracterización del candidato: 100% escrita, 0% ejecutada** — la matriz cubre FREE/COMPLETO/TRIAL_7D, expiración, error de plan y opt-out. La intención de negocio sobre permiso de email para FREE sigue sin especificación, así que no la infiero ni la convierto en una aprobación.
+- **Caracterización del candidato: 100% escrita, 0% ejecutada** — la matriz cubre FREE/COMPLETO/TRIAL_7D, expiración, error de plan y filtro regular de opt-out. La intención de negocio sobre permiso de email para FREE no está especificada por el código revisado; no la infiero ni convierto el comportamiento observado en aprobación.
 
 ## Pendientes
 
 - Ejecutar el workflow offline en una futura revisión autorizada, sin reintentos de los checks hospedados que el auto-review rechazó.
-- Confirmar con el dueño de producto si FREE debe recibir email: el candidato actual trata FREE activo como cualquier otro plan activo.
+- Confirmar con el dueño de producto si FREE debe recibir email: el candidato revisado deja pasar cualquier plan con estado activo y fecha vigente, pero no define la política comercial esperada.
 - Ejecutar localmente la nueva matriz offline cuando haya checkout disponible; no lanzar workflow hospedado como parte de esta tarea.
+- Obtener el candidato staged/activo exacto para probar su guard targeted de opt-out; la versión activa no estuvo disponible en esta revisión.
 - Obtener evidencia comparable de Worker activo solo mediante un flujo autorizado; los checks existentes estaban skipped y no prueban la fuente activa.
 
 ## Reversión
