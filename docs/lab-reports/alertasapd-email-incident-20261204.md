@@ -96,3 +96,26 @@ No se confirma si la causa fue falta de ofertas elegibles, filtro comercial, cro
 Correlacionar el registro de cron Worker activo y los filtros de elegibilidad con la hora de corte; después revisar los eventos de proveedor sólo si existe un ID de mensaje de ese período. Mantener la revisión de cualquier proveedor en agregados, sin cuerpos, destinos ni respuestas crudas. No reencolar ni enviar hasta aclarar si existió intento previo y su idempotencia.
 
 Esta ampliación sólo modifica el informe. Revertir el commit que la agrega a la rama lab o descartar la rama; no necesita rollback de datos ni infraestructura.
+
+
+## Ampliación: Edge Functions y correlación de logs
+
+### Inventario de despliegue disponible
+
+- El proyecto Supabase de APDocente estaba `ACTIVE_HEALTHY`. `list_edge_functions` devolvió `functions: []`: no hay una Edge Function desplegada en este proyecto, ni versión o timestamp de deploy de función que inspeccionar.
+- El árbol de la rama de laboratorio tenía 924 entradas y ninguna ruta `supabase/functions` ni función de digest bajo ese directorio. El código versionado de envío revisado está en los módulos `worker-live/worker_hotfix.js`, `worker-live/email_queue_hotfix.js` y `worker-live/worker_email_queue_hotfix.js`, que son fuente de Worker, no evidencia de despliegue Supabase Edge.
+- El Documento Maestro conserva una lectura GET-only histórica del Worker Cloudflare: versión `8dd0369a-b6bc-4924-952c-d82ceeb05af1`, módulo SHA-256 `a8591683e867542d504c2e91243b036b3b0c886f9bb361fc23c1dd79ebf22c85`. Es evidencia anterior al corte, no una lectura fresca ni prueba de que ese módulo siguiera activo en los slots investigados.
+
+### Logs y capacidad de correlación
+
+- Para 2026-12-03 18:00 ART–2026-12-04 07:00 ART (2026-12-03 21:00–2026-12-04 10:00 UTC), los logs unificados del proyecto contienen 2.274 `edge_logs`, 264 `postgrest_logs`, 177 `postgres_logs` y 1 `supavisor_logs`; no hay filas `function_edge_logs` en ese intervalo.
+- Son conteos de proyecto, no logs de ejecución del Worker Cloudflare ni eventos de Brevo. No se leyó valores de log attributes, paths crudos, secretos, destinatarios ni cuerpos. La sesión no dispone de inventario/logs de Cloudflare o consola de proveedor para este incidente.
+- Sí es posible asociar las filas persistidas de preferencias, suscripción, estado de oferta y entrega al registro de la cuenta mediante un join acotado en SELECT, ya usado arriba. **No** se puede vincular de forma fiable esa cuenta con una decisión de selector/elegibilidad a partir de los logs disponibles: no hay logs `function_edge_logs`, decisión por oferta o descarte por usuario, ni log de barrido del Worker correlacionable. Los siete estados activos sin marca de email no son prueba de que el selector debiera elegirlos.
+
+### Pruebas, errores, avance y pendientes
+
+- Solo lectura: inventario de Edge Functions, estado de proyecto, árbol de fuente de la rama y conteos de logs agregados. No se ejecutaron tests, Actions, deploys, Worker, proveedor ni SQL mutante.
+- Un primer intento de inspección del catálogo interno de columnas ClickHouse fue rechazado porque `currentDatabase()` está restringida; al retirar esa función, `system.columns` tampoco está expuesta. Se usó la consulta permitida sobre la tabla `logs`; no se inspeccionaron valores de logs.
+- Avance de esta ampliación: **100% del inventario Supabase disponible consultado**; **0% de verificación de despliegue Worker/Cloudflare posterior al corte y de atribución a elegibilidad/selector**.
+- Pendiente: lectura GET-only del Worker Cloudflare activo y su cron para las horas referidas, más logs sanitizados del barrido que incluyan conteos por motivo de inclusión/descarte. Para atribución de proveedor se requiere evento Brevo por IDs de mensaje ya registrados, si existe, siempre en agregados y sin exponer respuestas crudas o destinatarios.
+- Reversión: revertir el commit que agrega esta sección al informe en la rama lab; no requiere cambios en datos ni infraestructura.
