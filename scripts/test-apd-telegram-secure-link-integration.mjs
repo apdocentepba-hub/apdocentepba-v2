@@ -23,7 +23,7 @@ const SOURCE_BLOB_PINS={
   'worker.js':'9eed9a96fca798f6652dc49114c32d63afb3318c'
 };
 function gitBlobSha1(buffer) {
-  return createHash('sha1').update('blob '+buffer.length+'\\0').update(buffer).digest('hex');
+  return createHash('sha1').update('blob '+buffer.length+'\0').update(buffer).digest('hex');
 }
 
 
