@@ -193,6 +193,7 @@ input::placeholder{color:#b0b7c3}
   font-size:14px;font-weight:600;line-height:1.4;
 }
 .msg:empty{display:none}
+.msg.auth-live-msg:empty{display:block;height:0;overflow:hidden;margin:0;padding:0;}
 .msg-info{background:var(--azul-light);color:var(--azul)}
 .msg-ok{background:var(--verde-bg);color:var(--verde)}
 .msg-error{background:var(--rojo-bg);color:var(--rojo)}

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { webcrypto } from 'node:crypto';
 
 const baseline=fs.readFileSync('worker-live/worker_hotfix.js','utf8');
 const candidate=fs.readFileSync('tmp/apd-private-channel-status-candidate/worker_hotfix.mjs','utf8');
@@ -81,6 +82,86 @@ for(const kind of ['telegram','whatsapp']){
  });
 }
 
+const verifyWaStart=candidate.indexOf('async function readVerifiedWhatsAppWebhookBody('),verifyWaEnd=candidate.indexOf('\n}',verifyWaStart)+2;
+assert.ok(verifyWaStart>=0&&verifyWaEnd>verifyWaStart,'Missing WhatsApp signature helper');
+const verifyWa=candidate.slice(verifyWaStart,verifyWaEnd);
+const verifyWaRun=vm.runInNewContext(verifyWa+'\nreadVerifiedWhatsAppWebhookBody',{crypto:webcrypto,TextEncoder,TextDecoder,JSON,Array,Uint8Array,String});
+const verifyWaToken=handler(candidate,'handleWhatsAppWebhookVerify');
+const verifyWaTokenRun=vm.runInNewContext(verifyWaToken+'\nhandleWhatsAppWebhookVerify',{URL,Response,console:{log:()=>{}}});
+test('WhatsApp webhook handler checks the signed body before processing events',async()=>{
+ let checks=0;
+ const run=vm.runInNewContext(handler(candidate,'handleWhatsAppWebhook')+'\nhandleWhatsAppWebhook',{
+  json2:(data,status=200)=>new Response(JSON.stringify(data),{status}),
+  readVerifiedWhatsAppWebhookBody:async()=>{checks++;return {ok:false,status:401,reason:'invalid_signature'};},
+ });
+ const response=await run(new Request('https://example.invalid/api/whatsapp/webhook',{method:'POST',body:'{}'}),{});
+ assert.equal(response.status,401);
+ assert.equal(checks,1);
+});
+test('WhatsApp verify token fails closed when absent and does not disclose secrets',async()=>{
+ const missing=await verifyWaTokenRun(new Request('https://example.invalid/webhook?hub.mode=subscribe&hub.verify_token=apdocente_token&hub.challenge=ok'),{});
+ assert.equal(missing.status,503);
+ const valid=await verifyWaTokenRun(new Request('https://example.invalid/webhook?hub.mode=subscribe&hub.verify_token=secret&hub.challenge=ok'),{WHATSAPP_VERIFY_TOKEN:'secret'});
+ assert.equal(valid.status,200);
+});
+test('WhatsApp inbound webhook signature validates HMAC and rejects tampering',async()=>{
+ const body=JSON.stringify({entry:[]}),secret='local-test-secret';
+ const key=await webcrypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const sig=new Uint8Array(await webcrypto.subtle.sign('HMAC',key,new TextEncoder().encode(body)));
+ const hex=Array.from(sig,x=>x.toString(16).padStart(2,'0')).join('');
+ const valid=await verifyWaRun(new Request('https://example.invalid/webhook',{method:'POST',headers:{'X-Hub-Signature-256':'sha256='+hex},body}),secret);
+ assert.equal(valid.ok,true);
+ assert.deepEqual(valid.body,{entry:[]});
+ const invalid=await verifyWaRun(new Request('https://example.invalid/webhook',{method:'POST',headers:{'X-Hub-Signature-256':'sha256='+hex},body:body+'x'}),secret);
+ assert.equal(invalid.ok,false);
+ assert.equal(invalid.status,401);
+ const noSecret=await verifyWaRun(new Request('https://example.invalid/webhook',{method:'POST',body}), '');
+ assert.equal(noSecret.status,503);
+});
+
+const pdAuth=handler(candidate,'pdGetAuthedUserId');
+const pdAuthRun=vm.runInNewContext(pdAuth+'\npdGetAuthedUserId',{getSessionUserByBearer:async(_env,request)=>request.headers.get('Authorization')==='Bearer valid-token'?{id:'self'}:null});
+test('profile/listado APIs require a validated session and reject client-supplied identity',async()=>{
+ assert.equal(await pdAuthRun(new Request('https://example.invalid',{headers:{Authorization:'Bearer valid-token'}}),{}, {user_id:'self'}), 'self');
+ assert.equal(await pdAuthRun(new Request('https://example.invalid'),{}, {user_id:'other'}), '');
+ await assert.rejects(()=>pdAuthRun(new Request('https://example.invalid',{headers:{Authorization:'Bearer valid-token'}}),{}, {user_id:'other'}),/no coincide/);
+ assert.equal((candidate.match(/await pdGetAuthedUserId\(/g)||[]).length,9);
+ assert.doesNotMatch(candidate,/const userId = pdGetAuthedUserId\(/);
+});
+
+function testSendHarness(role){
+ const calls={user:0,sends:0,logs:0};
+ const scope={
+  Request,Response,json:(data,status=200)=>new Response(JSON.stringify(data),{status}),
+  getSessionUserByBearer:async()=>role==='none'?null:{id:'admin',es_admin:role==='admin'},
+  obtenerUsuario:async()=>{calls.user++;return {id:'target',celular:'+541155555555'};},
+  whatsappTestDestinations:()=>['541155555555'],
+  parseWhatsAppBodyParameters:()=>[],
+  buildWhatsAppTemplatePayload:()=>({}),
+  sendWhatsAppTemplate:async()=>{calls.sends++;return {response:{ok:true},data:{messages:[{id:'wamid.test'}]}};},
+  supabaseInsert:async()=>{calls.logs++;return true;},
+  maskPhone:()=>'+54*****5555',
+ };
+ const run=vm.runInNewContext(handler(candidate,'handleWhatsAppTestSend')+'\nhandleWhatsAppTestSend',scope);
+ return {calls,run:()=>run(new Request('https://example.invalid/api/whatsapp/test-send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:'target',phone:'+541155555555'})}),{WHATSAPP_PHONE_NUMBER_ID:'id',WHATSAPP_ACCESS_TOKEN:'token',WHATSAPP_TEMPLATE_ALERTA:'alerta'})};
+}
+test('WhatsApp test-send requires a session and admin privileges before provider access',async()=>{
+ for(const [role,status] of [['none',401],['user',403]]){
+  const h=testSendHarness(role),r=await h.run();
+  assert.equal(r.status,status);
+  assert.equal(h.calls.user,0);
+  assert.equal(h.calls.sends,0);
+ }
+});
+test('admin WhatsApp test-send masks destination and omits raw provider response',async()=>{
+ const h=testSendHarness('admin'),r=await h.run(),body=await r.json();
+ assert.equal(r.status,200);
+ assert.equal(h.calls.sends,1);
+ assert.equal(body.destination_masked,'+54*****5555');
+ assert.equal(body.destination,undefined);
+ assert.equal(body.provider_response,undefined);
+});
+
 function sweepHarness({expired=true,dbFails=false,configured=true}={}){
  const sent=[],lookups=[];
  const env=configured?{
@@ -130,5 +211,8 @@ test('canonical Worker remains untouched and current route patch is still presen
  const hash=fs.readFileSync('worker-live/manifest.json','utf8');
  assert.match(hash,/"sha256"/);
  assert.match(candidate,/\/account\/marketing-preferences/);
- assert.equal(baseline.includes('if (!user && requestedUserId) user = await obtenerUsuario(env, requestedUserId);'),true);
+ assert.doesNotMatch(baseline,/if \(!user && requestedUserId\)/);
+ assert.match(baseline,/const authUser = await getSessionUserByBearer\(env, request\)/);
+ assert.match(candidate,/channel_status_security_revision: "channel-authz-v1"/);
 });
+

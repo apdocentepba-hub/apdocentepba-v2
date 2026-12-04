@@ -1,0 +1,70 @@
+# Revisión funcional y regresiones AlertasAPD
+
+- Fecha: 2026-12-04 (America/Argentina/Buenos_Aires).
+- Rama: `lab/alertasapd-functional-regressions-20261204`.
+- Base: `integration/apd-stabilization-offline-20261127`, commit `6b420267831d75f716daed0cda40ad789caa94ff`.
+- PR de referencia: #361, draft y sin merge; head revisado `6b420267831d75f716daed0cda40ad789caa94ff`.
+- Alcance: auditoría y cambios limitados a pruebas/QA. Sin cambios de implementación ni acceso a producción.
+
+## Trabajo
+
+- Inventarié las suites existentes para auth/logout, sesiones, permisos Telegram/WhatsApp, planes, fechas de vencimiento y entregas de email.
+- Agregué una prueba sintética offline que extrae y ejecuta solo el helper puro de slot horario desde el Worker fuente. Comprueba el mapeo UTC→ART, el cambio de fecha para el slot de las 22 ART, minutos de continuación y horas fuera de ventana.
+- Agregué una matriz offline que extrae `runEmailAlertsSweep` y `isPlanActivo` del candidato `worker-live/worker_hotfix.js` (blob revisado `95dad32d39decdf241400eee85484588eafb3559`). Con dependencias sintéticas, caracteriza FREE, COMPLETO, TRIAL_7D, planes vencidos, error de resolución y opt-out en el barrido regular (el filtro de preferencias excluye al usuario antes del provider).
+- Conecté `test-apd-alert-schedule-consistency.mjs` y la nueva prueba de timezone al workflow offline de composición del Worker. Amplié `paths` para que cambios en esos tests y en sus fuentes relevantes activen el workflow por PR.
+- No modifiqué los builders ni pruebas de canal privado que el coordinador reservó, ni el helper de QA de email que está corrigiendo en otra rama.
+
+## Archivos modificados
+
+- `scripts/test-apd-email-cron-timezone.mjs` — nueva suite offline de zona horaria del digest.
+- `scripts/test-apd-email-entitlement-matrix.mjs` — caracterización offline de la compuerta de plan/email y opt-out del candidato.
+- `.github/workflows/apd-worker-composition.yml` — invocación de suites existentes/nueva y filtros de paths para activación por PR.
+- `docs/lab-reports/alertasapd-functional-regressions-20261204.md` — este informe.
+
+## Decisiones y cobertura revisada
+
+- Auth/logout tiene cobertura sintética existente para sesión inválida/vencida, aislamiento por cuenta, revocación de sesión actual, segunda sesión concurrente, errores de persistencia y logout frontend con bearer anterior, timeout/fallo y clic duplicado. No cambié esa cobertura.
+- Telegram/WhatsApp tienen pruebas de permisos por plan y estado, ownership y rechazo de casos vencidos, pausados o ambiguos. El helper de entitlement revisado solo cubre esos dos canales.
+- La consistencia del cronograma tenía una prueba existente que no estaba invocada por el workflow revisado; ahora queda en la lista del workflow.
+- La nueva prueba cubre el cálculo del slot de digest en ART sin importar módulos con efectos secundarios ni realizar llamadas de red.
+- Email tiene pruebas existentes de expiración/reserva y del runtime QA, incluida elegibilidad activa/inactiva y opt-out. La nueva matriz observa el contrato del candidato: la compuerta llama a `isPlanActivo`, y las tres fixtures con estado activo y fecha futura (FREE, COMPLETO, TRIAL_7D) pasan la compuerta genérica `isPlanActivo`; las expiradas y el error de resolución no llegan al proveedor; el opt-out queda fuera por la selección normal de `alertas_email=is.true`. Esto caracteriza el código actual y no establece una política comercial: la implementación no discrimina FREE de COMPLETO en esta compuerta. No alteré `scripts/apd-core-email-runtime-qa.mjs`, reservado al coordinador.
+- La suite de email/runtime y las suites añadidas aquí no deben considerarse aprobadas por esta revisión: no se ejecutaron.
+- El test deriva el sweep y `isPlanActivo` del candidato versionado en `worker-live/worker_hotfix.js` (blob `95dad32d39decdf241400eee85484588eafb3559`). No se obtuvo la versión del Worker activo. El guard targeted de opt-out agregado por `stageEmailRefreshGuard` no está en ese source raw y no se afirma cobertura de ese candidato staged ni de comportamiento live.
+
+## Pruebas y resultados
+
+- Tests ejecutados durante esta tarea: **0**. No ejecuté suites locales ni workflows hospedados.
+- El workflow editado usa runner estándar Ubuntu, Node 22, checkout sin persistencia de credenciales y modo snapshot/offline; el YAML incluye tests y comandos `--snapshot-only`. No se creó PR ni run nuevo para esta rama.
+- Evidencia CI preexistente en el head de PR #361 (no valida estos cambios posteriores):
+  - Logout frontend candidato: run [47244800365](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800365), éxito.
+  - Auth session regression: run [47244800870](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800870), éxito.
+  - Web preference summary regression: run [47244800856](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800856), éxito.
+  - ABC expiry audit offline: run [47244800846](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800846), éxito (11/11 según el registro previo).
+  - Commercial consolidation policy: run [47244800837](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800837), falló después de 44/44 tests unitarios al expirar el timeout de Chrome. El timeout es un fallo separado del resultado unitario.
+  - Inspección GET-only del Worker activo: run [47244800883](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800883), skipped. Verificación core de fuente activa: run [47244800346](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800346), skipped.
+- No atribuyo a estas suites nuevas el resultado de otros workflows o de una revisión anterior.
+
+## Errores y limitaciones
+
+- No hay resultado de ejecución para los cambios de esta rama. La comprobación de CI queda pendiente por la instrucción de no reintentar workflows hospedados ni incurrir en gastos.
+- El timeout de Chrome indicado arriba no invalida el resultado 44/44 unitario, y tampoco valida las modificaciones de esta rama.
+- El harness de email tuvo una falla previa por helper ausente; su corrección pertenece a la rama del coordinador y no se incorporó ni verificó aquí.
+- No se revisaron servicios activos ni sesiones reales. Los workflows de inspección de Worker activo estaban skipped en el head consultado.
+
+## Avance verificable
+
+- **Cambios autorizados: 100%** — los tests de timezone y matriz email, su integración al workflow offline y este informe están comprometidos en la rama.
+- **Validación de ejecución de los cambios: 0%** — no se ejecutaron pruebas ni existe un run posterior que confirme los commits de esta rama.
+- **Caracterización del candidato: 100% escrita, 0% ejecutada** — la matriz cubre FREE/COMPLETO/TRIAL_7D, expiración, error de plan y filtro regular de opt-out. La intención de negocio sobre permiso de email para FREE no está especificada por el código revisado; no la infiero ni convierto el comportamiento observado en aprobación.
+
+## Pendientes
+
+- Ejecutar el workflow offline en una futura revisión autorizada, sin reintentos de los checks hospedados que el auto-review rechazó.
+- Confirmar con el dueño de producto si FREE debe recibir email: el candidato revisado deja pasar cualquier plan con estado activo y fecha vigente, pero no define la política comercial esperada.
+- Ejecutar localmente la nueva matriz offline cuando haya checkout disponible; no lanzar workflow hospedado como parte de esta tarea.
+- Obtener el candidato staged/activo exacto para probar su guard targeted de opt-out; la versión activa no estuvo disponible en esta revisión.
+- Obtener evidencia comparable de Worker activo solo mediante un flujo autorizado; los checks existentes estaban skipped y no prueban la fuente activa.
+
+## Reversión
+
+Revertir los commits de esta rama en orden inverso elimina el cableado del workflow, la prueba de timezone y este informe. No se modificaron producción, datos, secretos, servicios ni el Documento Maestro.
