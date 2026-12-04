@@ -10,12 +10,14 @@
 
 - Inventarié las suites existentes para auth/logout, sesiones, permisos Telegram/WhatsApp, planes, fechas de vencimiento y entregas de email.
 - Agregué una prueba sintética offline que extrae y ejecuta solo el helper puro de slot horario desde el Worker fuente. Comprueba el mapeo UTC→ART, el cambio de fecha para el slot de las 22 ART, minutos de continuación y horas fuera de ventana.
+- Agregué una matriz offline que extrae `runEmailAlertsSweep` y `isPlanActivo` del candidato `worker-live/worker_hotfix.js` (blob revisado `95dad32d39decdf241400eee85484588eafb3559`). Con dependencias sintéticas, caracteriza FREE, COMPLETO, TRIAL_7D, planes vencidos, error de resolución y opt-out incluso en barrido targeted.
 - Conecté `test-apd-alert-schedule-consistency.mjs` y la nueva prueba de timezone al workflow offline de composición del Worker. Amplié `paths` para que cambios en esos tests y en sus fuentes relevantes activen el workflow por PR.
 - No modifiqué los builders ni pruebas de canal privado que el coordinador reservó, ni el helper de QA de email que está corrigiendo en otra rama.
 
 ## Archivos modificados
 
 - `scripts/test-apd-email-cron-timezone.mjs` — nueva suite offline de zona horaria del digest.
+- `scripts/test-apd-email-entitlement-matrix.mjs` — caracterización offline de la compuerta de plan/email y opt-out del candidato.
 - `.github/workflows/apd-worker-composition.yml` — invocación de suites existentes/nueva y filtros de paths para activación por PR.
 - `docs/lab-reports/alertasapd-functional-regressions-20261204.md` — este informe.
 
@@ -25,8 +27,9 @@
 - Telegram/WhatsApp tienen pruebas de permisos por plan y estado, ownership y rechazo de casos vencidos, pausados o ambiguos. El helper de entitlement revisado solo cubre esos dos canales.
 - La consistencia del cronograma tenía una prueba existente que no estaba invocada por el workflow revisado; ahora queda en la lista del workflow.
 - La nueva prueba cubre el cálculo del slot de digest en ART sin importar módulos con efectos secundarios ni realizar llamadas de red.
-- Email tiene pruebas existentes de expiración/reserva y del runtime QA, incluida elegibilidad activa e inactiva y opt-out. No encontré una matriz equivalente que afirme explícitamente los permisos de email para FREE/COMPLETO/TRIAL. Ese punto queda pendiente; no alteré el helper `scripts/apd-core-email-runtime-qa.mjs`, reservado al coordinador.
+- Email tiene pruebas existentes de expiración/reserva y del runtime QA, incluida elegibilidad activa/inactiva y opt-out. La nueva matriz observa el contrato del candidato: la compuerta llama a `isPlanActivo`, y las tres fixtures con estado activo y fecha futura (FREE, COMPLETO, TRIAL_7D) pasan; las expiradas y el error de resolución no llegan al proveedor; el opt-out targeted no reserva ni envía. Esto caracteriza el código actual y no establece una política comercial: la implementación no discrimina FREE de COMPLETO en esta compuerta. No alteré `scripts/apd-core-email-runtime-qa.mjs`, reservado al coordinador.
 - La suite de email/runtime y las suites añadidas aquí no deben considerarse aprobadas por esta revisión: no se ejecutaron.
+- El candidato exacto está disponible en la rama; la versión del Worker activo no quedó verificada en esta revisión. La matriz no prueba ni afirma comportamiento activo/live.
 
 ## Pruebas y resultados
 
@@ -50,14 +53,15 @@
 
 ## Avance verificable
 
-- **Cambios autorizados: 100%** — las dos modificaciones de QA descritas están comprometidas en la rama y este informe registra alcance y límites.
+- **Cambios autorizados: 100%** — los tests de timezone y matriz email, su integración al workflow offline y este informe están comprometidos en la rama.
 - **Validación de ejecución de los cambios: 0%** — no se ejecutaron pruebas ni existe un run posterior que confirme los commits de esta rama.
-- **Cobertura de permisos de email por plan: pendiente** — no cubierta por la matriz de Telegram/WhatsApp; requiere una prueba QA aislada y revisión coordinada del harness antes de declarar cobertura.
+- **Caracterización del candidato: 100% escrita, 0% ejecutada** — la matriz cubre FREE/COMPLETO/TRIAL_7D, expiración, error de plan y opt-out. La intención de negocio sobre permiso de email para FREE sigue sin especificación, así que no la infiero ni la convierto en una aprobación.
 
 ## Pendientes
 
 - Ejecutar el workflow offline en una futura revisión autorizada, sin reintentos de los checks hospedados que el auto-review rechazó.
-- Completar cobertura sintética de permisos de email para FREE/COMPLETO/TRIAL y opt-out, con el harness de email ya corregido en la rama del coordinador.
+- Confirmar con el dueño de producto si FREE debe recibir email: el candidato actual trata FREE activo como cualquier otro plan activo.
+- Ejecutar localmente la nueva matriz offline cuando haya checkout disponible; no lanzar workflow hospedado como parte de esta tarea.
 - Obtener evidencia comparable de Worker activo solo mediante un flujo autorizado; los checks existentes estaban skipped y no prueban la fuente activa.
 
 ## Reversión
