@@ -51,9 +51,10 @@ function fixture(baseFetchOverride) {
   };
   const baseCalls=[];
   const candidate=buildApdTelegramSecureLinkCandidate({
-    baseFetch:baseFetchOverride||(async(request)=>{baseCalls.push(request.url);return new Response('delegated',{status:202});}),
+    baseFetch:baseFetchOverride||(async(request)=>{baseCalls.push(request.url);if(new URL(request.url).pathname==='/api/telegram/webhook'){const body=await request.json();return new Response(JSON.stringify({ok:true,internal_text:body.message?.text}),{status:200,headers:{'Content-Type':'application/json'}})}return new Response('delegated',{status:202});}),
     authenticate:async(request)=>request.headers.get('Authorization')==='Bearer fixture-session'?user:null,
     rpc,
+    getTelegramStatus:async()=>({status:200,body:{allowed_by_plan:true}}),
     botUsername:'fixture_bot',
     getWebhookSecret:()=>SECRET
   });
