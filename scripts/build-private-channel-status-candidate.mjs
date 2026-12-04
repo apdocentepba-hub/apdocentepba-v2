@@ -114,6 +114,47 @@ for(const [oldCall,newCall,expected] of callsitePairs){
   if(count===expected)candidate=candidate.split(oldCall).join(newCall);
   else if(candidate.split(newCall).length-1!==expected)throw new Error('Unexpected identity callsite count');
 }
+const whatsappSignatureHelper=[
+  'async function readVerifiedWhatsAppWebhookBody(request, appSecret) {',
+  '  if (!String(appSecret || \"\").trim()) return { ok: false, status: 503, reason: \"signature_not_configured\" };',
+  '  const signature = String(request.headers.get(\"X-Hub-Signature-256\") || \"\").trim();',
+  '  if (!/^sha256=[a-f0-9]{64}$/i.test(signature)) return { ok: false, status: 401, reason: \"invalid_signature\" };',
+  '  try {',
+  '    const raw = await request.arrayBuffer();',
+  '    const key = await crypto.subtle.importKey(\"raw\", new TextEncoder().encode(appSecret), { name: \"HMAC\", hash: \"SHA-256\" }, false, [\"sign\"]);',
+  '    const digest = new Uint8Array(await crypto.subtle.sign(\"HMAC\", key, raw));',
+  '    const expected = Array.from(digest, x => x.toString(16).padStart(2, \"0\")).join(\"\");',
+  '    const supplied = signature.slice(7).toLowerCase();',
+  '    let mismatch = expected.length ^ supplied.length;',
+  '    for (let i = 0; i < expected.length; i++) mismatch |= expected.charCodeAt(i) ^ (supplied.charCodeAt(i) || 0);',
+  '    if (mismatch !== 0) return { ok: false, status: 401, reason: \"invalid_signature\" };',
+  '    return { ok: true, body: JSON.parse(new TextDecoder().decode(raw)) };',
+  '  } catch { return { ok: false, status: 400, reason: \"invalid_body\" }; }',
+  '}'
+].join('\n');
+const webhookVerifyName='async function handleWhatsAppWebhookVerify(request, env) {';
+const webhookVerifyStart=candidate.indexOf(webhookVerifyName),webhookVerifyEnd=candidate.indexOf('\n__name(handleWhatsAppWebhookVerify,',webhookVerifyStart);
+assert.ok(webhookVerifyStart>=0&&webhookVerifyEnd>webhookVerifyStart,'Missing WhatsApp webhook verify handler');
+let webhookVerifyFn=candidate.slice(webhookVerifyStart,webhookVerifyEnd);
+webhookVerifyFn=webhookVerifyFn.replace('env.WHATSAPP_VERIFY_TOKEN || \"apdocente_token\"','env.WHATSAPP_VERIFY_TOKEN || \"\"');
+webhookVerifyFn=webhookVerifyFn.replace('  console.log(\"WA VERIFY\", {\n    path: url.pathname,\n    mode,\n    token_received: token,\n    token_expected: expectedToken,\n    has_challenge: !!challenge\n  });\n','');
+if(!webhookVerifyFn.includes('if (!expectedToken)'))webhookVerifyFn=webhookVerifyFn.replace('  if (mode === \"subscribe\" && token === expectedToken) {','  if (!expectedToken) return new Response(\"Webhook verification is not configured\", { status: 503 });\n  if (mode === \"subscribe\" && token === expectedToken) {');
+candidate=candidate.slice(0,webhookVerifyStart)+webhookVerifyFn+candidate.slice(webhookVerifyEnd);
+const webhookName='async function handleWhatsAppWebhook(request, env) {';
+const webhookStart=candidate.indexOf(webhookName),webhookEnd=candidate.indexOf('\n__name(handleWhatsAppWebhook,',webhookStart);
+assert.ok(webhookStart>=0&&webhookEnd>webhookStart,'Missing WhatsApp webhook handler');
+let webhookFn=candidate.slice(webhookStart,webhookEnd);
+if(!webhookFn.includes('readVerifiedWhatsAppWebhookBody(request, env.WHATSAPP_APP_SECRET)')){
+  const parsedBody='    const body = await request.json().catch(() => ({}));';
+  assert.equal(webhookFn.split(parsedBody).length,2,'WhatsApp webhook body parse anchor missing or duplicated');
+  webhookFn=webhookFn.replace(parsedBody,'    const body = verified.body;');
+  webhookFn=webhookFn.replace(webhookName,webhookName+'\n  const verified = await readVerifiedWhatsAppWebhookBody(request, env.WHATSAPP_APP_SECRET);\n  if (!verified.ok) return json2({ ok: false, reason: verified.reason }, verified.status);');
+}
+candidate=candidate.slice(0,webhookStart)+webhookFn+candidate.slice(webhookEnd);
+if(!candidate.includes('async function readVerifiedWhatsAppWebhookBody(')){
+  const verifyAnchor='async function handleWhatsAppWebhookVerify(request, env) {';
+  candidate=candidate.replace(verifyAnchor,whatsappSignatureHelper+'\n'+verifyAnchor);
+}
 const testSendName='async function handleWhatsAppTestSend(request, env) {';
 const testSendStart=candidate.indexOf(testSendName),testSendEnd=candidate.indexOf('\n__name(handleWhatsAppTestSend,',testSendStart);
 assert.ok(testSendStart>=0&&testSendEnd>testSendStart,'Missing WhatsApp test-send handler');
