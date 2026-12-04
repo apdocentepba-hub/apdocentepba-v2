@@ -96,6 +96,18 @@
     dedupeSummary();
   }
 
+  function telegramConnectionActionHtml(status, label, connected) {
+    if (typeof window.APD_telegramConnectionActionHtml === 'function') return window.APD_telegramConnectionActionHtml(status, label, connected);
+    if (status?.link_endpoint === '/api/telegram/link') return '';
+    const botLink = String(status?.bot_link || '').trim();
+    return botLink ? `<a class="btn ${connected ? 'btn-outline' : 'btn-primary'}" href="${esc(botLink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : '';
+  }
+  function telegramConnectionHint(status) {
+    if (typeof window.APD_telegramConnectionHint === 'function') return window.APD_telegramConnectionHint(status);
+    if (status?.link_endpoint === '/api/telegram/link') return 'No pudimos verificar el vínculo seguro de Telegram. Actualizá el panel.';
+    const botUser = String(status?.bot_username || '').replace(/^@+/, '').trim();
+    return botUser ? `Abrí el bot @${botUser}, tocá Iniciar y después ya vas a poder recibir alertas en Telegram.` : 'Telegram está disponible. Abrí el bot y tocá Iniciar para vincular el chat.';
+  }
   function renderTelegramCard(status, requested) {
     const pill = byId('telegram-pref-pill');
     const note = byId('telegram-pref-note');
@@ -105,8 +117,6 @@
     if (!pill || !note || !actions || !mini || !checkbox) return;
 
     const connected = !!status?.connected;
-    const botLink = String(status?.bot_link || '').trim();
-    const botUser = String(status?.bot_username || '').replace(/^@+/, '').trim();
     const masked = String(status?.chat_id_masked || '').trim();
     const user = String(status?.username || '').trim();
     const allowed = allowedByPlan(status, 'telegram');
@@ -130,7 +140,7 @@
     if (connected) {
       setPill(pill, isRequested ? 'Conectado y activo' : 'Conectado', isRequested ? '#ecfdf3' : '#eef4ff', isRequested ? '#166534' : '#0f3460', isRequested ? '#bbf7d0' : '#d6e4ff');
       note.textContent = isRequested ? 'Telegram quedó listo para enviar alertas automáticas al chat vinculado.' : 'Telegram ya está vinculado, pero el canal está apagado en tus preferencias.';
-      actions.innerHTML = botLink ? `<a class="btn btn-outline" href="${esc(botLink)}" target="_blank" rel="noopener noreferrer">Abrir bot</a>` : '';
+      actions.innerHTML = telegramConnectionActionHtml(status, 'Abrir bot', true);
       mini.textContent = [planName ? `Plan: ${planName}` : '', masked ? `Chat: ${masked}` : '', user ? `Usuario: @${user}` : ''].filter(Boolean).join(' · ');
       setSummaryLine('Telegram', isRequested ? 'Conectado y activo' : 'Conectado');
       cleanInicioChannels();
@@ -138,8 +148,8 @@
     }
 
     setPill(pill, isRequested ? 'Pendiente de conexión' : 'Disponible', '#fff7ed', '#9a3412', '#fed7aa');
-    note.textContent = botUser ? `Abrí el bot @${botUser}, tocá Iniciar y después ya vas a poder recibir alertas en Telegram.` : 'Telegram está disponible. Abrí el bot y tocá Iniciar para vincular el chat.';
-    actions.innerHTML = botLink ? `<a class="btn btn-primary" href="${esc(botLink)}" target="_blank" rel="noopener noreferrer">Conectar Telegram</a>` : '';
+    note.textContent = telegramConnectionHint(status);
+    actions.innerHTML = telegramConnectionActionHtml(status, 'Conectar Telegram', false);
     mini.textContent = `Incluido en ${planName || 'tu plan'}.`;
     setSummaryLine('Telegram', isRequested ? 'Pendiente de conexión' : 'Disponible');
     cleanInicioChannels();
