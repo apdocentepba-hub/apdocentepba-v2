@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {createApdTelegramSecureLinkWorkerCandidate} from './apd-telegram-secure-link-worker-candidate.mjs';
 import telegramWorker from '../worker_telegram_hotfix.js';
 
@@ -12,7 +15,7 @@ function jsonResponse(value,status=200) {
   return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
 }
 
-function workerFixture({session=true,expired=false,userActive=true,planAllowed=true}={}) {
+function workerFixture({session=true,expired=false,userActive=true,planAllowed=true,baseWorkerOverride=null}={}) {
   const serviceCalls=[];
   const rpcCalls=[];
   const baseCalls=[];
@@ -42,7 +45,7 @@ function workerFixture({session=true,expired=false,userActive=true,planAllowed=t
     }
     throw new Error('Unexpected offline service request '+url.pathname);
   };
-  const baseWorker={privateChannelsHardened:true,fetch:async(request,env)=>{
+  const fixtureBaseWorker={privateChannelsHardened:true,fetch:async(request,env)=>{
     const url=new URL(request.url);
     baseCalls.push({path:url.pathname,request:request.clone()});
     if(url.pathname==='/api/telegram/status')return jsonResponse({ok:true,allowed_by_plan:planAllowed,bot_link:'legacy'});
@@ -56,6 +59,7 @@ function workerFixture({session=true,expired=false,userActive=true,planAllowed=t
     }
     return jsonResponse({ok:true});
   }};
+  const baseWorker=baseWorkerOverride||fixtureBaseWorker;
   const candidate=createApdTelegramSecureLinkWorkerCandidate({baseWorker,fetchImpl});
   const env={
     SUPABASE_URL:'https://offline.supabase.invalid',
@@ -232,6 +236,56 @@ test('actual hash-pinned base Worker stores Telegram state without real network 
     assert.deepEqual(rpcCalls,['apd_telegram_issue_link','apd_telegram_consume_link']);
     assert.equal(networkAttempts.length,0);
     assert.ok(serviceCalls.every(call=>call.url.startsWith('https://offline.supabase.invalid/')));
+  } finally {
+    globalThis.fetch=originalFetch;
+  }
+});
+
+
+test('composes secure Telegram wrapper with the built private-channel Worker offline',async()=>{
+  const build=spawnSync(process.execPath,['scripts/build-private-channel-status-candidate.mjs'],{encoding:'utf8'});
+  assert.equal(build.status,0,build.stderr||build.stdout);
+  const privateTests=spawnSync(process.execPath,['--test','scripts/test-private-channel-status-candidate.mjs'],{encoding:'utf8'});
+  assert.equal(privateTests.status,0,privateTests.stderr||privateTests.stdout);
+  const candidatePath=resolve('tmp/apd-private-channel-status-candidate/worker_hotfix.mjs');
+  const built=await import(pathToFileURL(candidatePath).href+'?candidate='+Date.now());
+  const baseWorker={...built.default,privateChannelsHardened:true};
+  assert.equal(typeof baseWorker.fetch,'function');
+
+  const originalFetch=globalThis.fetch;
+  const fixtureFetch=async(input)=>{
+    const url=new URL(String(input));
+    assert.equal(url.origin,'https://offline.supabase.invalid','composed candidate attempted a non-Supabase network call');
+    if(url.pathname.endsWith('/sessions'))return jsonResponse([{token:SESSION,user_id:USER,activo:true,expires_at:'2099-01-01T00:00:00.000Z'}]);
+    if(url.pathname.endsWith('/users'))return jsonResponse([{id:USER,activo:true,es_admin:false}]);
+    if(url.pathname.endsWith('/user_preferences'))return jsonResponse([]);
+    if(url.pathname.endsWith('/subscription_plans')||url.pathname.endsWith('/user_subscriptions'))return jsonResponse([]);
+    throw new Error('Unexpected composed candidate request '+url.pathname);
+  };
+  globalThis.fetch=fixtureFetch;
+  try {
+    const fixture=workerFixture({baseWorkerOverride:baseWorker});
+    const status=await fixture.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status?user_id='+USER,{headers:{Authorization:'Bearer '+SESSION}}),fixture.env,{});
+    assert.equal(status.status,200);
+    const statusBody=await status.json();
+    assert.equal(statusBody.link_endpoint,'/api/telegram/link');
+    assert.equal(statusBody.bot_link,undefined);
+
+    const issued=await fixture.candidate.fetch(issueRequest(),fixture.env,{});
+    assert.equal(issued.status,200);
+    const issuedBody=await issued.json();
+    const startToken=new URL(issuedBody.bot_link).searchParams.get('start');
+    assert.match(startToken,/^[A-Za-z0-9_-]{43}$/);
+
+    const webhook=await fixture.candidate.fetch(webhookRequest('/start '+startToken),fixture.env,{});
+    assert.equal(webhook.status,200);
+    const webhookBody=await webhook.json();
+    assert.equal(webhookBody.ok,true);
+    assert.equal(fixture.kv.has('telegram:user:'+USER.toUpperCase()),true);
+
+    const legacy=await fixture.candidate.fetch(webhookRequest('/start '+USER),fixture.env,{});
+    assert.equal(legacy.status,400);
+    assert.equal(fixture.rpcCalls.length,2,'legacy UUID must be rejected before token consumption');
   } finally {
     globalThis.fetch=originalFetch;
   }
