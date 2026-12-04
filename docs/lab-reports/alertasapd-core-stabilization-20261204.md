@@ -5,41 +5,39 @@ Rama: `lab/alertasapd-core-stabilization-20261204`
 Base: `integration/apd-stabilization-offline-20261127` (`6b420267831d75f716daed0cda40ad789caa94ff`)
 
 ## Trabajo realizado
-- Reparé el generador del candidato de estado de Telegram/WhatsApp. El código de integración ya exigía sesión Bearer, pero el generador sólo reconocía un bloque anterior y abortaba.
-- El generador ahora migra el bloque legacy, actualiza el bloque Bearer existente para que admin consulte la cuenta solicitada y acepta la política ya actualizada. Rechaza estados desconocidos, duplicados o ambiguos.
-- El candidato agrega el gate de entitlement de WhatsApp antes de consultar ofertas y enviar; si la búsqueda de suscripción falla o el plan está inactivo, falla cerrado.
-- Actualicé la regresión para comprobar el baseline seguro actual y el marcador del candidato.
+- Reparé el generador del candidato de estado Telegram/WhatsApp. El código base ya exigía sesión Bearer, pero el builder sólo reconocía un bloque anterior y abortaba; ahora reconoce y eleva el bloque existente a sesión propia/admin sin usar `user_id` como credencial.
+- El builder convierte los nueve accesos de perfil/listados que aceptaban `body.user_id` o `?user_id=` en accesos con sesión validada y rechaza IDs distintos de la cuenta autenticada.
+- El candidato exige sesión y rol admin para `/api/whatsapp/test-send`, enmascara el destino de respuesta y no devuelve el payload crudo de Meta.
+- El candidato exige una suscripción activa antes del sweep WhatsApp; si la consulta falla, no envía.
+- El webhook WhatsApp verifica `X-Hub-Signature-256` con HMAC-SHA256, falla cerrado si falta `WHATSAPP_APP_SECRET`, elimina el token de verificación por defecto y deja de imprimir tokens en logs.
 
 ## Archivos modificados
 - `scripts/build-private-channel-status-candidate.mjs`
 - `scripts/test-private-channel-status-candidate.mjs`
 
 ## Decisiones técnicas
-Mantener inmutable `worker-live/worker_hotfix.js`; las mejoras quedan en un generador de candidato aislado y sólo se admiten las tres formas de estado de autorización conocidas (legacy, Bearer actual y política final). No se usa un `user_id` del cliente como credencial.
+Mantener inmutable `worker-live/worker_hotfix.js`; los cambios viven en un builder de candidato hash-pinned. Se rechazan estados inesperados/ambiguos. El token de app de Meta queda como un binding requerido pero no configurado por esta rama. No se ejecutó la migración SQL de Telegram ni se desplegó código.
 
 ## Pruebas y resultados
-En una copia local de la rama de integración, sin red, proveedores, DB ni escrituras productivas:
+En una copia local del snapshot de integración, sin red, proveedor, DB, Actions ni escrituras productivas:
 - Builder del candidato: PASS.
-- `node --test scripts/test-private-channel-status-candidate.mjs`: 11/11 PASS.
-- `node --test scripts/test-apd-channel-entitlement-audit.mjs`: 2/2 PASS.
-- `node --test scripts/test-apd-telegram-link-candidate.mjs`: 7/7 PASS.
-- `node --test scripts/test-whatsapp-entitlement-candidate.mjs`: 4/4 PASS.
-- `node --test scripts/test-apd-core-v2-composition.mjs`: 2/2 PASS.
-- `node --test scripts/test-apd-channel-query-audit.mjs`: 2/2 PASS.
-- El test de estado privado primero no pudo empezar porque faltaba el artefacto temporal; el builder falló por el anchor de autenticación obsoleto. Tras corregirlo y generar el candidato, los 11 casos pasaron.
-- El código local probado coincide por Git blob SHA con los dos archivos comprometidos en esta rama. No se ejecutaron workflows hospedados.
+- `node --test scripts/test-private-channel-status-candidate.mjs`: **17/17 PASS**. Incluye sesión/Bearer, aislamiento own/admin, ID cliente rechazado, test-send anónimo/usuario rechazado, gate de suscripción, webhook HMAC válido y alterado, configuración faltante y token de verificación sin fallback.
+- Otras suites offline: channel entitlement 2/2; Telegram link helper 7/7; WhatsApp entitlement 4/4; core composition 2/2; channel query audit 2/2.
+- Falla inicial identificada: el builder de canal no reconocía el control de sesión ya endurecido y la prueba de test-send fallaba por falta del fixture generado. Corregido; las 17 pruebas posteriores pasan.
+- El snapshot del repositorio no coincide con el módulo Cloudflare atestado. Estas pruebas no certifican el Worker activo ni la entrega real.
 
 ## Errores detectados
-El builder rechazaba una fuente cuyo control de sesión ya estaba endurecido y el test asumía que el baseline seguía permitiendo autenticar con `user_id`. Además, el baseline daba permiso de consulta a un admin pero seguía leyendo el estado del admin en vez de la cuenta solicitada.
+Además del builder obsoleto: el test-send aceptaba destinatario/usuario sin autenticación; el helper perfil/listado confiaba en identidad provista por cliente; el handler WhatsApp no autenticaba la firma del webhook y usaba un token literal si no estaba configurado; se devolvía información cruda del proveedor. Se bloquearon esos caminos en el candidato.
 
 ## Avance verificable
-70% de este bloque de canal: generador corregido, candidate construido y suite sintética 11/11 verde; quedan integración con el candidato activo, revisión externa y verificación funcional de plataformas reales. Este porcentaje no mide todo el cierre de V2.
+80% de este bloque de hardening: gates y regresiones sintéticas comprometidos; faltan integración con la fuente activa, nueva prueba de build en CI sin costo, y validar configuración real de los bindings. No mide la finalización global de V2.
 
 ## Tareas pendientes
-- Verificar estos cambios contra el módulo Cloudflare activo exacto; no se exportó su source y el snapshot del repo es antiguo.
-- Completar pruebas de recepción/envío y permisos de WhatsApp/Telegram en un entorno de ensayo controlado.
-- Integrar con las ramas frontend/regresión sólo tras revisar los diffs y sin abrir PR que dispare workflows hasta controlar sus efectos.
-- No certificar producción ni afirmar que el incidente de correo quedó explicado.
+- Comparar e integrar con el módulo Cloudflare activo exacto; la rama no exportó ese source y el snapshot del repo es antiguo.
+- Incorporar el protocolo de vínculo Telegram de un solo uso (challenge opaco, digest, expiración, consumo atómico y frontend).
+- Probar el webhook WhatsApp con eventos sintéticos end-to-end y completar recepción/envío con destinatarios de ensayo autorizados.
+- Revisar el resto de hallazgos de seguridad del informe especializado; no afirmar causa de correo ni estabilidad completa.
+- No crear PR/workflow ni desplegar hasta controlar sus efectos; no cambió producción.
 
 ## Reversión
-Revertir los dos commits de esta rama o eliminar la rama `lab/alertasapd-core-stabilization-20261204`. El branch de integración y producción no fueron modificados.
+Revertir los commits de esta rama en orden inverso o eliminar `lab/alertasapd-core-stabilization-20261204`. La rama de integración y producción permanecen intactas.
