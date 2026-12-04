@@ -10,14 +10,14 @@ const candidate = fs.readFileSync(
 
 function extractFunction(name) {
   const start = candidate.indexOf('async function ' + name + '(');
-  const end = candidate.indexOf('\\n__name(' + name + ',', start);
+  const end = candidate.indexOf('\n__name(' + name + ',', start);
   assert.ok(start >= 0 && end > start, 'Missing candidate function: ' + name);
   return candidate.slice(start, end);
 }
 
 const bearer = (() => {
   const start = candidate.indexOf('function getBearerToken(');
-  const end = candidate.indexOf('\\n__name(getBearerToken,', start);
+  const end = candidate.indexOf('\n__name(getBearerToken,', start);
   assert.ok(start >= 0 && end > start, 'Missing candidate function: getBearerToken');
   return candidate.slice(start, end);
 })();
@@ -35,7 +35,7 @@ function sessionHarness({ sessions = [], users = [] } = {}) {
     }
   };
   const resolve = vm.runInNewContext(
-    bearer + '\\n' + sessionResolver + '\\ngetSessionUserByBearer',
+    bearer + '\n' + sessionResolver + '\ngetSessionUserByBearer',
     scope
   );
   return { resolve, queries };
@@ -57,8 +57,8 @@ test('UUID bearer without an active session is rejected without user lookup', as
   const user = await h.resolve({}, requestWithBearer('11111111-1111-4111-8111-111111111111'));
   assert.equal(user, null);
   assert.equal(h.queries.length, 1);
-  assert.match(h.queries[0], /^sessions\\?/);
-  assert.doesNotMatch(h.queries[0], /users\\?/);
+  assert.match(h.queries[0], /^sessions\?/);
+  assert.doesNotMatch(h.queries[0], /users\?/);
 });
 
 test('expired session is rejected before user lookup', async () => {
@@ -111,7 +111,7 @@ test('test-send rejects a UUID bearer before reading the target or sending', asy
     maskPhone: () => '***555'
   };
   const run = vm.runInNewContext(
-    bearer + '\\n' + sessionResolver + '\\n' + handler + '\\nhandleWhatsAppTestSend',
+    bearer + '\n' + sessionResolver + '\n' + handler + '\nhandleWhatsAppTestSend',
     scope
   );
   const response = await run(requestWithBearer('11111111-1111-4111-8111-111111111111'), {
