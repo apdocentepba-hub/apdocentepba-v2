@@ -33,7 +33,7 @@
     if (key === 'TRIAL_7D') return 'Prueba 7 días';
     if (key === 'PLUS') return 'Plus';
     if (key === 'PREMIUM' || key === 'PRO') return 'Premium';
-    if (key === 'INSIGNE') return 'Insigne';
+    if (key === 'INSIGNE') return 'Completo (acceso heredado)';
     return key;
   }
 
@@ -312,7 +312,7 @@
 
     if (!allowedByPlan) {
       setPill(pill, 'Según plan', '#f8fafc', '#475569', '#cbd5e1');
-      note.textContent = `Telegram depende de la configuración del plan. Si tu cuenta es Insigne y aparece mal, recargá el panel.`;
+      note.textContent = `Telegram depende de los permisos vigentes de tu plan. Si el estado no coincide, recargá Preferencias.`;
       actions.innerHTML = '';
       mini.textContent = planName ? `Plan detectado: ${planName}` : '';
       return;
