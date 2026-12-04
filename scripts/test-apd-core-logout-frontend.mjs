@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {stageCoreLogoutFrontend} from './apd-core-logout-frontend-stage.mjs';
 const input=readFileSync(new URL('../auth_session_patch.js',import.meta.url),'utf8'),index=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-const candidate=stageCoreLogoutFrontend(input,index);
+const app=readFileSync(new URL('../app_v2.js',import.meta.url),'utf8'),mobileCss=readFileSync(new URL('../mobile_optimizations.css',import.meta.url),'utf8');
+const candidate=stageCoreLogoutFrontend(input,index,app,mobileCss);
 const token='fixture-only-session',id='11111111-1111-4111-8111-111111111111';
 function harness(mode='ok'){
  const storage=new Map([['apd_token_v2',id],['apd_session_token_v1',token]]);
@@ -22,3 +23,28 @@ test('local state clears immediately; only previous bearer sent to revocation en
 test('duplicate click never sends a second request; no token never sends request',async()=>{const h=harness('pending');const p=h.window.logout(),q=h.window.logout();assert.equal(h.calls.length,1);assert.equal((await q).remote,false);h.finish(true);assert.equal((await p).remote,true);});
 for(const mode of ['throw','failure','malformed','timeout'])test('unconfirmed remote '+mode+' keeps browser logged out and shows warning',async()=>{const h=harness(mode);const r=await h.window.logout();assert.equal(h.storage.size,0);assert.equal(r.remote,false);assert.equal(h.messages.length,1);assert.ok(h.sections.includes('login'));if(mode==='timeout')assert.ok(h.aborted);});
 test('old revocation failure cannot erase new login or navigate away',async()=>{const h=harness('pending'),p=h.window.logout();h.storage.set('apd_token_v2',id);h.storage.set('apd_session_token_v1','new-fixture-session');h.finish(false);assert.equal((await p).remote,false);assert.equal(h.storage.get('apd_session_token_v1'),'new-fixture-session');assert.equal(h.messages.length,0);assert.equal(h.sections.length,0);});
+
+test('candidate exposes a separate polite status region and announces alert changes concisely',()=>{
+  assert.match(candidate.html,/id="apd-alertas-live"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/);
+  assert.match(candidate.app,/No hay alertas compatibles todavía\.<\\/p>/);
+  assert.match(candidate.app,/No hay alertas compatibles todavía\.<\\/p>/);
+  const helper=candidate.app.match(/let apdAlertAnnounceTimer = null;[\\s\\S]*?function apdAnnounceAlerts\(message\) \{[\\s\\S]*?\\n\}/);
+  assert.ok(helper,'generated app must contain the announcement helper');
+  const region={textContent:''},timers=new Map();let nextId=0;
+  const context=vm.createContext({
+    document:{getElementById:id=>id==='apd-alertas-live'?region:null},
+    setTimeout(fn){const id=++nextId;timers.set(id,fn);return id;},
+    clearTimeout(id){timers.delete(id);}
+  });
+  new vm.Script(helper[0]+'; apdAnnounceAlerts("Oferta 2 de 4: Matemática");').runInContext(context);
+  assert.equal(region.textContent,'');
+  [...timers.values()][0]();
+  assert.equal(region.textContent,'Oferta 2 de 4: Matemática');
+});
+test('candidate marks common empty state as status and keeps mobile alert controls reachable',()=>{
+  assert.match(candidate.app,/<div class="empty-state" role="status">\\s*<p>No hay alertas compatibles todavía/);
+  assert.match(candidate.mobileCss,/@media\\s*\\(max-width:\\s*768px\\)[\\s\\S]*?\\.alerta-nav\\s*\\{[^}]*width:\\s*44px[^}]*height:\\s*44px/);
+  assert.match(candidate.mobileCss,/\\.alerta-dot\\s*\\{[^}]*min-width:\\s*44px[^}]*min-height:\\s*44px/);
+  assert.match(candidate.html,/mobile_optimizations\\.css\\?visual5/);
+  assert.equal(candidate.approvedForDeploy,false);
+});
