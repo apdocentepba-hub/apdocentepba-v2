@@ -107,7 +107,7 @@ function createHarness({ workerStatus = 200, workerBody = { ok: true, resultados
 }
 
 function testIndexBustsAuthPatchCache() {
-  const match = indexSource.match(/auth_session_patch\\.js\\?v=(\\d+)/);
+  const match = indexSource.match(/auth_session_patch\.js\?v=(\d+)/);
   assert.ok(match, 'index.html must request a versioned auth_session_patch.js asset');
   assert.ok(Number(match[1]) >= 3, 'auth_session_patch.js cache version must remain newer than v2');
 }
