@@ -68,7 +68,26 @@
     return `<div id="panel-historico-apd-card" class="panel-card span-12"><div class="card-lbl-row"><span class="card-lbl">📈 Estadísticas históricas</span><button id="btn-refresh-historico" class="mini-btn" type="button">Actualizar histórico</button></div><div id="panel-historico-apd"><p class="ph">Cargando histórico APD...</p></div></div>`;
   }
 
-  function ensurePrefsCard() { const root = panel(); if (!root || byId('form-preferencias')) return; const anchor = byId('panel-historial')?.closest('.panel-card'); if (anchor) anchor.insertAdjacentHTML('afterend', prefsCardHtml()); else root.insertAdjacentHTML('beforeend', prefsCardHtml()); }
+  function mountSchedulePreferences() {
+    const card = byId('panel-preferencias-editor-card');
+    const form = byId('form-preferencias');
+    const schedule = byId('apd-perfil-horarios');
+    if (!card || !form || !schedule) return false;
+    if (schedule.parentElement === card && schedule.nextElementSibling === form) return true;
+    card.insertBefore(schedule, form);
+    return true;
+  }
+
+  function ensurePrefsCard() {
+    const root = panel();
+    if (!root) return;
+    if (!byId('form-preferencias')) {
+      const anchor = byId('panel-historial')?.closest('.panel-card');
+      if (anchor) anchor.insertAdjacentHTML('afterend', prefsCardHtml());
+      else root.insertAdjacentHTML('beforeend', prefsCardHtml());
+    }
+    mountSchedulePreferences();
+  }
   function ensureHistoricoCard() { const root = panel(); if (!root || byId('panel-historico-apd')) return; root.insertAdjacentHTML('beforeend', historicoCardHtml()); }
 
  function trimLegacyUiNoise() { byId('panel-market-banner')?.remove(); byId('panel-quick-actions')?.remove(); byId('panel-premium-reasons')?.remove(); byId('panel-safe-quicknav')?.remove(); byId('btn-logout')?.remove(); byId('panel-pid-lookup-card')?.remove(); removeCardByBodyId('panel-backfill-provincia'); removeCardByBodyId('panel-historial'); removeCardByBodyId('panel-radar-provincia'); removeCardByBodyId('panel-historico-docente'); }
