@@ -129,3 +129,12 @@ Actualización del informe de QA: en la rama `lab/alertasapd-functional-regressi
 **Limitación vigente:** el acceso del plan Gratis sigue definido como pendiente APD-003 del Documento Maestro. La rama es solo laboratorio; el sitio publicado no refleja cambios y no se hizo despliegue ni prueba contra el Worker/proveedor real.
 
 **Reversión de esta tanda:** revertir solo en la rama agregadora, en orden inverso, `a126979`, `ed86919`, `9f929e9`, `909af27`. Para la tanda anterior, usar la secuencia ya documentada en la sección previa.
+
+
+## Addendum de auditoría frontend y conteo de pruebas — 04/12/2026
+
+- La auditoría de los scripts cargados por `index.html` encontró texto comercial viejo en el formulario de domicilio (“comparador Insigne”), un estado de canal legado aceptado por el resumen y la presentación de códigos de suscripción heredados como un plan desconocido en la tarjeta de canales. El copy se hizo neutral; los códigos heredados se normalizan a Completo sólo para presentar la tarjeta, sin alterar la autorización por plan, `allowed_by_plan` ni permisos del servidor. Se actualizó la caché de los tres assets.
+- Se extendió `scripts/test-apd-commercial-visible-copy.mjs` para cubrir el formulario, el resumen de canales, los aliases de plan y los pins de caché.
+- **Corrección de conteo:** el total 50/50 anotado en la sección anterior fue anticipado. La secuencia comprobable es 34/34 suites base, más 8/8 de proyección de Preferencias y 8/8 de entitlement = **50/50 casos únicos**. Después de esta última corrección, la suite de copy se volvió a ejecutar y dio **3/3 PASS**; no se suman como casos nuevos. `node --check` también pasó para `app_v2.js`, `account_home_reference_patch.js` y `channel_summary_cleanup.js`.
+- **Límites:** las otras suites se ejecutaron antes de esta normalización visual. Sigue pendiente el repaso completo sobre un único checkout/candidato, navegador y móvil, runtime/Worker activo, mensajería real, proveedores de email, base de datos y restauración de respaldos. No se dispararon Actions; la consulta del SHA previo dio cero ejecuciones.
+- **Reversión de esta corrección:** revertir en orden inverso `9c0b71d`, `6b0d187`, `c7586da`, `ae73d99`, `4a40b77`, `f2f0925`, `6fd0f3c`, `d8f369d`, `7799ae6`. La reversión del informe es un commit separado.
