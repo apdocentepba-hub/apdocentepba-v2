@@ -107,7 +107,7 @@ export function stageCoreLogoutFrontend(source,index,app,mobileCss){
  const liveRegion='<div id="apd-alertas-live" class="apd-sr-only" role="status" aria-live="polite" aria-atomic="true"></div>';
  let html=index;
  html=replaceExact(html,'auth_session_patch.js?v=3','auth_session_patch.js?v=4','Auth cache marker');
- html=replaceExact(html,'app_v2.js?v=20&rev=20261124-perfil','app_v2.js?v=20&rev=20261203-alertas-a11y','App cache marker');
+ html=replaceExact(html,'app_v2.js?v=20&rev=20261127-commercialqa','app_v2.js?v=20&rev=20261203-alertas-a11y','App cache marker');
  html=replaceExact(html,'mobile_optimizations.css?v=visual4','mobile_optimizations.css?v=visual5','Mobile CSS cache marker');
  html=replaceExact(html,'<div id="panel-alertas"><p class="ph">Cargando...</p></div>','<div id="panel-alertas"><p class="ph">Cargando...</p></div>'+liveRegion,'Alert live region');
 
@@ -126,7 +126,7 @@ export function stageCoreLogoutFrontend(source,index,app,mobileCss){
  const reverseHtml=html
   .replace(liveRegion,'')
   .replace('auth_session_patch.js?v=4','auth_session_patch.js?v=3')
-  .replace('app_v2.js?v=20&rev=20261203-alertas-a11y','app_v2.js?v=20&rev=20261124-perfil')
+  .replace('app_v2.js?v=20&rev=20261203-alertas-a11y','app_v2.js?v=20&rev=20261127-commercialqa')
   .replace('mobile_optimizations.css?v=visual5','mobile_optimizations.css?v=visual4');
  const reverseApp=appCandidate
   .replace(appHelper+renderMarker,renderMarker)
