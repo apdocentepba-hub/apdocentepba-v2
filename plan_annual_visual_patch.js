@@ -12,7 +12,7 @@
     const c = String(code || '').trim().toUpperCase();
     if (c === 'PLUS_ANUAL') return 'Plan Plus Anual';
     if (c === 'PREMIUM_ANUAL' || c === 'PRO_ANUAL') return 'Plan Pro Anual';
-    if (c === 'INSIGNE_ANUAL') return 'Plan Insigne Anual';
+    if (['COMPLETO_ANUAL', 'INSIGNE_ANUAL', 'SIGNATURE_ANUAL'].includes(c)) return 'Plan Completo Anual';
     return 'Plan Anual';
   }
 
