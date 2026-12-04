@@ -16,7 +16,7 @@ export async function verifyCoreEmailRuntime(source,expectedPin=expected){
   const start=matches[0].index,end=source.indexOf('\n__name('+name+',',start);
   assert.ok(end>start,'Missing function boundary');return source.slice(start,end);
  };
- const names=['apdAbcOfferDeadlineAuditV1','apdStoredAbcOfferOpenAuditV1','apdDigestReservationConfirmedAuditV1'];
+ const names=['apdAbcOfferDeadlineAuditV1','apdStoredAbcOfferOpenAuditV1','apdDigestReservationConfirmedAuditV1','apdFilterStoredCommercialV1'];
  // Generated guard helpers precede the compiled module and have no __name markers.
  const extractGuard=(name,next)=>{const start=source.indexOf('function '+name+'(');const end=source.indexOf('\nfunction '+next+'(',start);assert.ok(start>=0&&end>start);return source.slice(start,end);};
  // Isolate only individual function declarations via brace-balanced JS evaluation:
