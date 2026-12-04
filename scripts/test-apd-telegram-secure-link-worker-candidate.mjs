@@ -1,0 +1,213 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createApdTelegramSecureLinkWorkerCandidate} from './apd-telegram-secure-link-worker-candidate.mjs';
+import telegramWorker from '../worker_telegram_hotfix.js';
+
+const USER='11111111-1111-4111-8111-111111111111';
+const SESSION='fixture-session';
+const SECRET='offline-fixture-secret';
+const now=()=>new Date('2026-12-04T12:00:00.000Z');
+
+function jsonResponse(value,status=200) {
+  return new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
+}
+
+function workerFixture({session=true,expired=false,userActive=true,planAllowed=true}={}) {
+  const serviceCalls=[];
+  const rpcCalls=[];
+  const baseCalls=[];
+  const kv=new Map();
+  let issuedDigest='';
+  const fetchImpl=async(input,init={})=>{
+    const url=new URL(String(input));
+    serviceCalls.push({url:url.href,method:init.method||'GET',headers:new Headers(init.headers||{})});
+    if(url.pathname.endsWith('/sessions')) {
+      const token=url.searchParams.get('token');
+      if(!session||token!=='eq.'+SESSION)return jsonResponse([]);
+      return jsonResponse([{token:SESSION,user_id:USER,activo:true,expires_at:expired?'2000-01-01T00:00:00.000Z':'2099-01-01T00:00:00.000Z'}]);
+    }
+    if(url.pathname.endsWith('/users')) {
+      return jsonResponse([{id:USER,activo:userActive}]);
+    }
+    if(url.pathname.endsWith('/rpc/apd_telegram_issue_link')) {
+      const args=JSON.parse(init.body||'{}');
+      rpcCalls.push({name:'apd_telegram_issue_link',args});
+      issuedDigest=args.p_digest;
+      return jsonResponse({ok:true});
+    }
+    if(url.pathname.endsWith('/rpc/apd_telegram_consume_link')) {
+      const args=JSON.parse(init.body||'{}');
+      rpcCalls.push({name:'apd_telegram_consume_link',args});
+      return jsonResponse(args.p_digest===issuedDigest?{ok:true,user_id:USER}:{ok:false});
+    }
+    throw new Error('Unexpected offline service request '+url.pathname);
+  };
+  const baseWorker={fetch:async(request,env)=>{
+    const url=new URL(request.url);
+    baseCalls.push({path:url.pathname,request});
+    if(url.pathname==='/api/telegram/status')return jsonResponse({ok:true,allowed_by_plan:planAllowed,bot_link:'legacy'});
+    if(url.pathname==='/api/telegram/webhook') {
+      const update=await request.json();
+      const match=/^\/start ([0-9a-f-]{36})$/i.exec(update?.message?.text||'');
+      if(!match)return jsonResponse({ok:false},400);
+      const state={user_id:match[1],connected:true,chat_id:String(update.message.chat.id)};
+      await env.EMAIL_SWEEP_STATE.put('telegram:user:'+match[1].toUpperCase(),JSON.stringify(state));
+      return jsonResponse({ok:true,connected:true,state});
+    }
+    return jsonResponse({ok:true});
+  }};
+  const candidate=createApdTelegramSecureLinkWorkerCandidate({baseWorker,fetchImpl});
+  const env={
+    SUPABASE_URL:'https://offline.supabase.invalid',
+    SUPABASE_SERVICE_ROLE_KEY:'fixture-only',
+    TELEGRAM_BOT_USERNAME:'fixture_bot',
+    TELEGRAM_WEBHOOK_SECRET:SECRET,
+    EMAIL_SWEEP_STATE:{
+      get:async key=>kv.get(key)||null,
+      put:async(key,value)=>kv.set(key,value)
+    }
+  };
+  return {candidate,env,serviceCalls,rpcCalls,baseCalls,kv};
+}
+
+function issueRequest(token=SESSION) {
+  return new Request('https://api.fixture.invalid/api/telegram/link',{
+    method:'POST',headers:{Authorization:'Bearer '+token}
+  });
+}
+
+function webhookRequest(text,secret=SECRET) {
+  return new Request('https://api.fixture.invalid/api/telegram/webhook',{
+    method:'POST',
+    headers:{'X-Telegram-Bot-Api-Secret-Token':secret,'Content-Type':'application/json'},
+    body:JSON.stringify({update_id:77,message:{
+      chat:{id:777001,type:'private'},
+      from:{id:777001,is_bot:false,username:'offline_fixture',first_name:'Fixture'},
+      text
+    }})
+  });
+}
+
+test('worker candidate rejects absent, UUID-only, expired or inactive sessions before plan lookup/RPC',async()=>{
+  for(const fixture of [
+    workerFixture({session:false}),
+    workerFixture({expired:true}),
+    workerFixture({userActive:false})
+  ]) {
+    const response=await fixture.candidate.fetch(issueRequest(),fixture.env,{});
+    assert.equal(response.status,401);
+    assert.equal(fixture.baseCalls.length,0);
+    assert.equal(fixture.rpcCalls.length,0);
+  }
+  const uuidBearer=workerFixture({session:false});
+  const response=await uuidBearer.candidate.fetch(issueRequest(USER),uuidBearer.env,{});
+  assert.equal(response.status,401);
+  assert.equal(uuidBearer.rpcCalls.length,0);
+});
+
+test('worker candidate requires allowed_by_plan from base Worker before issuing',async()=>{
+  const f=workerFixture({planAllowed:false});
+  const response=await f.candidate.fetch(issueRequest(),f.env,{});
+  assert.equal(response.status,403);
+  assert.equal(f.baseCalls.filter(x=>x.path==='/api/telegram/status').length,1);
+  assert.equal(f.rpcCalls.length,0);
+});
+
+test('service-role access is confined to session/user reads and two allowlisted Telegram RPCs',async()=>{
+  const f=workerFixture();
+  const issued=await f.candidate.fetch(issueRequest(),f.env,{});
+  assert.equal(issued.status,200);
+  const token=new URL((await issued.json()).bot_link).searchParams.get('start');
+  const consumed=await f.candidate.fetch(webhookRequest('/start '+token),f.env,{});
+  assert.equal(consumed.status,200);
+  assert.deepEqual(f.rpcCalls.map(x=>x.name),['apd_telegram_issue_link','apd_telegram_consume_link']);
+  for(const call of f.serviceCalls) {
+    assert.equal(call.headers.get('apikey'),'fixture-only');
+    assert.equal(call.headers.get('authorization'),'Bearer fixture-only');
+    assert.ok(call.url.startsWith('https://offline.supabase.invalid/'));
+  }
+});
+
+test('valid secure token delegates internal UUID start and persists legacy KV state',async()=>{
+  const f=workerFixture();
+  const issued=await f.candidate.fetch(issueRequest(),f.env,{});
+  assert.equal(issued.status,200);
+  const token=new URL((await issued.json()).bot_link).searchParams.get('start');
+  const response=await f.candidate.fetch(webhookRequest('/start '+token),f.env,{});
+  assert.equal(response.status,200);
+  const internal=f.baseCalls.find(x=>x.path==='/api/telegram/webhook');
+  assert.ok(internal);
+  const update=await internal.request.clone().json();
+  assert.equal(update.message.text,'/start '+USER);
+  const state=JSON.parse(await f.env.EMAIL_SWEEP_STATE.get('telegram:user:'+USER));
+  assert.equal(state.connected,true);
+  assert.equal(state.chat_id,'777001');
+});
+
+test('actual hash-pinned base Worker stores Telegram state without real network or database',async()=>{
+  const kv=new Map();
+  const serviceCalls=[];
+  const rpcCalls=[];
+  let issuedDigest='';
+  const serviceFetch=async(input,init={})=>{
+    const url=new URL(String(input));
+    serviceCalls.push({url:url.href,method:init.method||'GET',headers:new Headers(init.headers||{})});
+    if(url.pathname.endsWith('/sessions'))return jsonResponse([{token:SESSION,user_id:USER,activo:true,expires_at:'2099-01-01T00:00:00.000Z'}]);
+    if(url.pathname.endsWith('/users'))return jsonResponse([{id:USER,nombre:'Fixture',apellido:'User',email:'fixture@example.invalid',activo:true,es_admin:false}]);
+    if(url.pathname.endsWith('/rpc/apd_telegram_issue_link')) {
+      const args=JSON.parse(init.body||'{}');rpcCalls.push('apd_telegram_issue_link');issuedDigest=args.p_digest;return jsonResponse({ok:true});
+    }
+    if(url.pathname.endsWith('/rpc/apd_telegram_consume_link')) {
+      const args=JSON.parse(init.body||'{}');rpcCalls.push('apd_telegram_consume_link');return jsonResponse(args.p_digest===issuedDigest?{ok:true,user_id:USER}:{ok:false});
+    }
+    throw new Error('Unexpected secure service request '+url.pathname);
+  };
+  const originalFetch=globalThis.fetch;
+  const networkAttempts=[];
+  globalThis.fetch=async(input,init={})=>{
+    const url=new URL(String(input));
+    if(url.hostname!=='offline.supabase.invalid') {
+      networkAttempts.push(url.hostname);
+      throw new Error('network_disabled_in_offline_test');
+    }
+    const path=url.pathname;
+    if(path.endsWith('/sessions'))return jsonResponse([{token:SESSION,user_id:USER,activo:true,expires_at:'2099-01-01T00:00:00.000Z'}]);
+    if(path.endsWith('/users'))return jsonResponse([{id:USER,nombre:'Fixture',apellido:'User',email:'fixture@example.invalid',celular:'',activo:true,es_admin:false}]);
+    if(path.endsWith('/user_subscriptions')||path.endsWith('/subscription_plans'))return jsonResponse([]);
+    if(path.endsWith('/notification_delivery_logs'))return jsonResponse([]);
+    return jsonResponse([]);
+  };
+  const candidate=createApdTelegramSecureLinkWorkerCandidate({baseWorker:telegramWorker,fetchImpl:serviceFetch});
+  const env={
+    SUPABASE_URL:'https://offline.supabase.invalid',
+    SUPABASE_SERVICE_ROLE_KEY:'fixture-only',
+    TELEGRAM_BOT_USERNAME:'fixture_bot',
+    TELEGRAM_WEBHOOK_SECRET:SECRET,
+    EMAIL_SWEEP_STATE:{get:async key=>kv.get(key)||null,put:async(key,value)=>kv.set(key,value)}
+  };
+  try {
+    const issued=await candidate.fetch(issueRequest(),env,{});
+    assert.equal(issued.status,200);
+    const token=new URL((await issued.json()).bot_link).searchParams.get('start');
+    const linked=await candidate.fetch(webhookRequest('/start '+token),env,{});
+    assert.equal(linked.status,200);
+    const state=JSON.parse(kv.get('telegram:user:'+USER));
+    assert.equal(state.connected,true);
+    assert.equal(state.chat_id,'777001');
+    assert.equal(state.last_update_id,77);
+    assert.deepEqual(rpcCalls,['apd_telegram_issue_link','apd_telegram_consume_link']);
+    assert.equal(networkAttempts.length,0);
+    assert.ok(serviceCalls.every(call=>call.url.startsWith('https://offline.supabase.invalid/')));
+  } finally {
+    globalThis.fetch=originalFetch;
+  }
+});
+
+test('external legacy UUID start is never delegated to base Worker',async()=>{
+  const f=workerFixture();
+  const before=f.baseCalls.length;
+  const response=await f.candidate.fetch(webhookRequest('/start '+USER),f.env,{});
+  assert.equal(response.status,400);
+  assert.equal(f.baseCalls.length,before);
+  assert.equal(f.kv.size,0);
+});
