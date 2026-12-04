@@ -150,6 +150,20 @@ test('WhatsApp status also requires an active session and same-account identity'
   assert.equal(f.baseCalls.length,1);
 });
 
+test('channel preferences require an active session and reject a client-supplied other user',async()=>{
+  const f=fixture();
+  const makeRequest=(headers,body)=>new Request('https://api.fixture.invalid/api/guardar-preferencias',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+  const anonymous=await f.candidate.fetch(makeRequest({}, {user_id:USER,preferencias:{alertas_telegram:true}}));
+  assert.equal(anonymous.status,401);
+  assert.equal(f.baseCalls.length,0);
+  const mismatch=await f.candidate.fetch(makeRequest({Authorization:'Bearer fixture-session'}, {user_id:'22222222-2222-4222-8222-222222222222',preferencias:{alertas_telegram:true}}));
+  assert.equal(mismatch.status,403);
+  assert.equal(f.baseCalls.length,0);
+  const own=await f.candidate.fetch(makeRequest({Authorization:'Bearer fixture-session'}, {user_id:USER,preferencias:{alertas_telegram:true}}));
+  assert.equal(own.status,202);
+  assert.equal(f.baseCalls.length,1);
+});
+
 test('WhatsApp webhook verification requires an explicitly configured token',async()=>{
   const f=fixture();
   const url='https://api.fixture.invalid/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=apdocente_token&hub.challenge=challenge';
