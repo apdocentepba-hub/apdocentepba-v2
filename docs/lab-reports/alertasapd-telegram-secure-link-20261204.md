@@ -12,7 +12,7 @@
 Archivos añadidos/modificados únicamente en esta rama:
 
 - `scripts/build-apd-telegram-secure-link-candidate.mjs` — factory de adapter de fetch candidate que compone los helpers Telegram existentes.
-- `scripts/test-apd-telegram-secure-link-integration.mjs` — pruebas de integración offline del endpoint y webhook.
+- `scripts/test-apd-telegram-secure-link-integration.mjs` — pruebas de integración offline del endpoint, webhook y wrapper/base Worker hash-pinned.
 - `docs/lab-reports/alertasapd-telegram-secure-link-20261204.md` — este informe.
 
 Sin cambios a `worker-live/worker_hotfix.js`, frontend, SQL, los helpers unitarios preexistentes ni otros branches. El adapter no invoca red: delega `rpc`, autenticación, secreto, nombre del bot y `baseFetch` que debe inyectar quien lo integre.
@@ -38,18 +38,21 @@ TDD aplicado al adapter:
 1. Agregué primero el test de integración y lo ejecuté antes de crear el factory: falló con `ERR_MODULE_NOT_FOUND` para `build-apd-telegram-secure-link-candidate.mjs`, como se esperaba.
 2. La primera ejecución posterior a la composición reveló un import con nombre de factory incorrecto en el test; corregí el test, tras lo cual pasaron los seis tests existentes.
 3. Agregué prueba de preflight antes de ajustar el adapter. Falló correctamente: `OPTIONS` retornaba 405, esperado 204. Añadí respuesta CORS OPTIONS y el test quedó verde.
-4. Ejecución offline final con Node `v24.14.0`:
+4. Extendí la prueba para importar el wrapper candidate real `worker_telegram_hotfix.js` y llamar su base real a través del adapter. La suite verifica los 14 Git blob SHA-1 del cierre de imports (wrapper, base y módulos transitivos) contra los valores del commit base de integración `6b420267831d75f716daed0cda40ad789caa94ff`.
+5. La integración usa `GET /api/pid-listados`, handler determinista del Worker base que no toca DB ni proveedor. En esa prueba se reemplaza `globalThis.fetch` por una función que falla; llamadas de red observadas: 0. Emisión y consumo usan sólo el RPC en memoria de la fixture.
+6. La primera ejecución de esa extensión encontró sintaxis inválida en la fixture de `baseFetch`, luego una codificación incorrecta del separador NUL al verificar el Git blob hash; ambas correcciones fueron en el test. No requirieron cambios al protocolo.
+7. Ejecución offline final con Node `v24.14.0`:
    - `rtk node --check build-apd-telegram-secure-link-candidate.mjs` — PASS.
    - `rtk node --check test-apd-telegram-secure-link-integration.mjs` — PASS.
-   - `rtk node --test test-apd-telegram-secure-link-integration.mjs test-apd-telegram-link-candidate.mjs` — **14/14 PASS** (7 tests de helpers preexistentes + 7 de integración adapter).
-   - La fixture del RPC es memoria local; no prueba atomicidad real ni concurrencia de PostgreSQL.
+   - `rtk node --test test-apd-telegram-secure-link-integration.mjs test-apd-telegram-link-candidate.mjs` — **16/16 PASS** (7 tests de helpers, 7 de adapter, 2 de base Worker/hash).
+   - La fixture de RPC es memoria local; no prueba atomicidad real ni concurrencia PostgreSQL.
 - No ejecuté SQL, browser, workflows/Actions, llamadas a Telegram/Supabase, envío de mensajes, deploy ni pruebas contra cuenta/recipient real. No accedí a secretos.
-- En la revisión estática, los tests de integración ejercitan el adapter aislado y helpers con stubs; no representan el Worker live.
+- La base ejecutada es el grafo de módulos candidato de la rama integration, no el snapshot `worker-live/worker_hotfix.js` ni una instancia desplegada.
 
 ## Riesgos y pendientes
 
-1. Integrar luego el adapter en la composición candidata real sin tocar/deployar `worker-live`; el endpoint de frontend previsto es `/api/telegram/link`.
-2. Inyectar sólo validador de sesión activo y un RPC servidor/backend; probar que sesión ausente, vencida o inactiva no emita link.
+1. Montar el adapter en la composición candidata de runtime, sin tocar ni desplegar `worker-live`; el endpoint para UI sigue siendo `/api/telegram/link`.
+2. En la composición candidata, inyectar sólo validador de sesión activa y RPC server-side; probar sesión ausente, vencida e inactiva en el wrapper final.
 3. Ejecutar el SQL candidate en stage aislado PostgreSQL 17/Supabase local: permisos de `service_role` para row lock en `users`, grants/RLS, persistencia, atomicidad, replay y carreras de consumo/emisión.
 4. Confirmar configuración obligatoria del webhook secret en el entorno destino sin imprimir ni compartir su valor.
 5. Añadir prueba de integración al workflow offline autorizado cuando el coordinador determine el stage correspondiente. No se dispararon Actions.
@@ -57,10 +60,11 @@ TDD aplicado al adapter:
 
 ## Cobertura verificable
 
-- **Protocolo/helper + adapter con fixtures: 14/14 tests PASS.**
-- **Regresión del bypass legacy:** probada; `/start <UUID>` devuelve 400 y no llama RPC ni `baseFetch`.
-- **Integración real/RPC/SQL/Telegram/Worker activo: 0%**. Los tests son offline y no certifican privilegios ni despliegue.
-- **Avance verificable:** adapter candidate y contrato de endpoint implementados; falta montaje en runtime candidato, validación SQL en stage y alineación frontend. No está listo para deploy.
+- **Protocolo/helper + adapter + base Worker candidate hash-pinned: 16/16 tests PASS.**
+- **Regresión del bypass legacy:** probada; `/start <UUID>` devuelve 400 y no llama RPC ni base Worker.
+- **Delegación:** probada contra `worker_telegram_hotfix.js` y su dependencia base en ruta estática; el test bloquea `fetch` y confirma cero llamadas de red.
+- **RPC/SQL real, Telegram, UI y Worker activo: sin validar.** Los stubs no certifican privilegios, atomicidad real ni despliegue.
+- **Avance verificable:** integración offline del adapter alrededor del wrapper/base candidate terminada; falta montar el adapter en runtime candidate, validar SQL en stage y alinear frontend. No está listo para deploy.
 
 ## Reversión
 
