@@ -90,3 +90,35 @@ test('active session resolves only the associated active user', async () => {
   assert.deepEqual({ ...user }, expected);
   assert.match(h.queries[1], /id=eq\.fixture-user/);
 });
+
+test('test-send rejects a UUID bearer before reading the target or sending', async () => {
+  const handler = extractFunction('handleWhatsAppTestSend');
+  const calls = { users: 0, sends: 0, logs: 0 };
+  const scope = {
+    Request,
+    Response,
+    supabaseSelect: async (_env, query) => {
+      if (query.startsWith('sessions?')) return [];
+      throw new Error('No user/provider access expected for an invalid bearer');
+    },
+    obtenerUsuario: async () => { calls.users++; return { id: 'fixture-target' }; },
+    json: (data, status = 200) => new Response(JSON.stringify(data), { status }),
+    whatsappTestDestinations: () => ['541155555555'],
+    parseWhatsAppBodyParameters: () => [],
+    buildWhatsAppTemplatePayload: () => ({}),
+    sendWhatsAppTemplate: async () => { calls.sends++; return { response: { ok: true }, data: {} }; },
+    supabaseInsert: async () => { calls.logs++; return true; },
+    maskPhone: () => '***555'
+  };
+  const run = vm.runInNewContext(
+    bearer + '\\n' + sessionResolver + '\\n' + handler + '\\nhandleWhatsAppTestSend',
+    scope
+  );
+  const response = await run(requestWithBearer('11111111-1111-4111-8111-111111111111'), {
+    WHATSAPP_PHONE_NUMBER_ID: 'fixture',
+    WHATSAPP_ACCESS_TOKEN: 'fixture',
+    WHATSAPP_TEMPLATE_ALERTA: 'fixture'
+  });
+  assert.equal(response.status, 401);
+  assert.deepEqual(calls, { users: 0, sends: 0, logs: 0 });
+});
