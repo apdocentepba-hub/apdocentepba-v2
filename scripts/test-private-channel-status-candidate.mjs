@@ -130,5 +130,7 @@ test('canonical Worker remains untouched and current route patch is still presen
  const hash=fs.readFileSync('worker-live/manifest.json','utf8');
  assert.match(hash,/"sha256"/);
  assert.match(candidate,/\/account\/marketing-preferences/);
- assert.equal(baseline.includes('if (!user && requestedUserId) user = await obtenerUsuario(env, requestedUserId);'),true);
+ assert.doesNotMatch(baseline,/if \(!user && requestedUserId\)/);
+ assert.match(baseline,/const authUser = await getSessionUserByBearer\(env, request\)/);
+ assert.match(candidate,/channel_status_security_revision: "channel-authz-v1"/);
 });
