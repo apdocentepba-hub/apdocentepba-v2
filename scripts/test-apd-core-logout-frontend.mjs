@@ -18,7 +18,7 @@ function harness(mode='ok'){
  new vm.Script(candidate.script).runInContext(context);
  return {window,storage,calls,messages,sections,get local(){return local},get aborted(){return aborted},finish:(ok)=>resolve({ok,json:async()=>({ok})})};
 }
-test('candidate only changes scoped wrapper and cache marker',()=>{assert.ok(candidate.html.includes('auth_session_patch.js?v=4'));assert.ok(!candidate.approvedForDeploy);assert.throws(()=>stageCoreLogoutFrontend(input+'\n',index));});
+test('candidate only changes scoped wrapper and cache marker',()=>{assert.ok(candidate.html.includes('auth_session_patch.js?v=4'));assert.ok(!candidate.approvedForDeploy);assert.throws(()=>stageCoreLogoutFrontend(input+'\n',index,app,mobileCss));});
 test('local state clears immediately; only previous bearer sent to revocation endpoint',async()=>{const h=harness('pending');const p=h.window.logout();assert.equal(h.storage.size,0);assert.equal(h.local,1);assert.equal(h.calls.length,1);const {url,opts}=h.calls[0];assert.equal(new URL(url).pathname,'/api/account/logout');assert.equal(opts.method,'POST');assert.equal(opts.headers.Authorization,'Bearer '+token);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');assert.equal(opts.body,undefined);h.finish(true);assert.equal((await p).remote,true);assert.equal(h.messages.length,0);});
 test('duplicate click never sends a second request; no token never sends request',async()=>{const h=harness('pending');const p=h.window.logout(),q=h.window.logout();assert.equal(h.calls.length,1);assert.equal((await q).remote,false);h.finish(true);assert.equal((await p).remote,true);});
 for(const mode of ['throw','failure','malformed','timeout'])test('unconfirmed remote '+mode+' keeps browser logged out and shows warning',async()=>{const h=harness(mode);const r=await h.window.logout();assert.equal(h.storage.size,0);assert.equal(r.remote,false);assert.equal(h.messages.length,1);assert.ok(h.sections.includes('login'));if(mode==='timeout')assert.ok(h.aborted);});
@@ -26,25 +26,26 @@ test('old revocation failure cannot erase new login or navigate away',async()=>{
 
 test('candidate exposes a separate polite status region and announces alert changes concisely',()=>{
   assert.match(candidate.html,/id="apd-alertas-live"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/);
-  assert.match(candidate.app,/No hay alertas compatibles todavía\.<\\/p>/);
-  assert.match(candidate.app,/No hay alertas compatibles todavía\.<\\/p>/);
-  const helper=candidate.app.match(/let apdAlertAnnounceTimer = null;[\\s\\S]*?function apdAnnounceAlerts\(message\) \{[\\s\\S]*?\\n\}/);
-  assert.ok(helper,'generated app must contain the announcement helper');
+  assert.ok(candidate.app.includes('No hay alertas compatibles todavía.'),'candidate retains the user-facing empty state');
+  const helperStart=candidate.app.indexOf('let apdAlertAnnounceTimer = null;');
+  const helperEnd=candidate.app.indexOf('\\n}\\n',helperStart)+2;
+  const helper=candidate.app.slice(helperStart,helperEnd);
+  assert.ok(helperStart>=0&&helperEnd>helperStart,'generated app must contain the announcement helper');
   const region={textContent:''},timers=new Map();let nextId=0;
   const context=vm.createContext({
     document:{getElementById:id=>id==='apd-alertas-live'?region:null},
     setTimeout(fn){const id=++nextId;timers.set(id,fn);return id;},
     clearTimeout(id){timers.delete(id);}
   });
-  new vm.Script(helper[0]+'; apdAnnounceAlerts("Oferta 2 de 4: Matemática");').runInContext(context);
+  new vm.Script(helper+'; apdAnnounceAlerts("Oferta 2 de 4: Matemática");').runInContext(context);
   assert.equal(region.textContent,'');
   [...timers.values()][0]();
   assert.equal(region.textContent,'Oferta 2 de 4: Matemática');
 });
 test('candidate marks common empty state as status and keeps mobile alert controls reachable',()=>{
-  assert.match(candidate.app,/<div class="empty-state" role="status">\\s*<p>No hay alertas compatibles todavía/);
-  assert.match(candidate.mobileCss,/@media\\s*\\(max-width:\\s*768px\\)[\\s\\S]*?\\.alerta-nav\\s*\\{[^}]*width:\\s*44px[^}]*height:\\s*44px/);
-  assert.match(candidate.mobileCss,/\\.alerta-dot\\s*\\{[^}]*min-width:\\s*44px[^}]*min-height:\\s*44px/);
-  assert.match(candidate.html,/mobile_optimizations\\.css\\?visual5/);
+  assert.ok(candidate.app.includes('<div class="empty-state" role="status">\\n        <p>No hay alertas compatibles todavía.'));
+  assert.ok(candidate.mobileCss.includes('#panel-alertas .alerta-nav{width:44px;height:44px;min-width:44px;'));
+  assert.ok(candidate.mobileCss.includes('#panel-alertas .alerta-dot{width:44px;height:44px;min-width:44px;min-height:44px;'));
+  assert.ok(candidate.html.includes('mobile_optimizations.css?v=visual5'));
   assert.equal(candidate.approvedForDeploy,false);
 });
