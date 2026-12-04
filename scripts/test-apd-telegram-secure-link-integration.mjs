@@ -117,9 +117,45 @@ test('valid-looking token with missing or wrong webhook secret is rejected',asyn
   assert.equal(f.calls.length,1);
 });
 
+test('Telegram status requires an active authenticated account and rejects another user id',async()=>{
+  const f=fixture();
+  const anonymous=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status'));
+  assert.equal(anonymous.status,401);
+  assert.equal(f.baseCalls.length,0);
+
+  const mismatch=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status?user_id=22222222-2222-4222-8222-222222222222',{
+    headers:{Authorization:'Bearer fixture-session'}
+  }));
+  assert.equal(mismatch.status,403);
+  assert.equal(f.baseCalls.length,0);
+
+  f.setUser({id:USER,activo:false});
+  const inactive=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status',{
+    headers:{Authorization:'Bearer fixture-session'}
+  }));
+  assert.equal(inactive.status,401);
+  assert.equal(f.baseCalls.length,0);
+});
+
+test('authenticated Telegram status delegates and suppresses legacy UUID links',async()=>{
+  const f=fixture(async()=>new Response(JSON.stringify({ok:true,bot_link:'https://t.me/fixture_bot?start='+USER}),{
+    status:200,headers:{'Content-Type':'application/json'}
+  }));
+  const response=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status',{
+    headers:{Authorization:'Bearer fixture-session'}
+  }));
+  assert.equal(response.status,200);
+  assert.equal(f.baseCalls.length,0);
+  const body=await response.json();
+  assert.equal(body.bot_link,undefined);
+  assert.equal(body.link_endpoint,'/api/telegram/link');
+});
+
 test('non-link routes keep delegating to the supplied base worker',async()=>{
   const f=fixture();
-  const response=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status'));
+  const response=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status',{
+    headers:{Authorization:'Bearer fixture-session'}
+  }));
   assert.equal(response.status,202);
   assert.equal(f.baseCalls.length,1);
 });
