@@ -171,3 +171,40 @@ test('adapter intercepts secure Telegram routes around the real offline Worker a
     globalThis.fetch=originalFetch;
   }
 });
+
+test('actual Worker status does not expose legacy UUID deep links',async()=>{
+  const f=fixture((request,env,ctx)=>telegramWorker.fetch(request,env,ctx));
+  const originalFetch=globalThis.fetch;
+  const syntheticRequests=[];
+  globalThis.fetch=async(input)=>{
+    const url=new URL(String(input));
+    syntheticRequests.push(url.href);
+    let rows=[];
+    if(url.pathname.endsWith('/sessions')) rows=[{
+      token:'fixture-session',user_id:USER,expires_at:'2099-01-01T00:00:00.000Z',activo:true
+    }];
+    if(url.pathname.endsWith('/users')) rows=[{
+      id:USER,nombre:'Fixture',apellido:'User',email:'fixture@example.invalid',activo:true,es_admin:false
+    }];
+    return new Response(JSON.stringify(rows),{status:200,headers:{'Content-Type':'application/json'}});
+  };
+  const env={
+    SUPABASE_URL:'https://offline.supabase.invalid',
+    SUPABASE_SERVICE_ROLE_KEY:'fixture-only',
+    TELEGRAM_BOT_USERNAME:'fixture_bot'
+  };
+  try {
+    const response=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/status',{
+      headers:{Authorization:'Bearer fixture-session'}
+    }),env,{});
+    assert.equal(response.status,200);
+    const body=await response.json();
+    assert.equal(body.connected,false);
+    assert.equal(body.bot_link,undefined);
+    assert.equal(body.link_endpoint,'/api/telegram/link');
+    assert.ok(syntheticRequests.length>0);
+    assert.ok(syntheticRequests.every(url=>url.startsWith('https://offline.supabase.invalid/')));
+  } finally {
+    globalThis.fetch=originalFetch;
+  }
+});
