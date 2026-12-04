@@ -32,7 +32,7 @@ export async function verifyCoreEmailRuntime(source){
   const ctx=vm.createContext({
    Date:class extends Date{constructor(...a){super(...(a.length?a:[clock]));}static now(){return clock;}},
    Intl,URL,console:{error(){},log(){},warn(){}},setTimeout,clearTimeout,
-   ...Object.fromEntries(['__name','__name2','__name22','__name222','__name2222','__name22222'].map(n=>[n,x=>x])),
+   ...Object.fromEntries([...new Set(code.match(/\b__name2*\b/g)||[])].map(n=>[n,x=>x])),
    getChannelStateStore:()=>null,loadUsersMapByIds:async()=>new Map([[uid,user]]),
    supabaseSelect:async(_env,q)=>{if(q.startsWith('user_preferences?'))return optOut?[]:[{user_id:uid}];if(q.startsWith('user_offer_state?'))return rows;unexpected++;throw Error('Unknown fixture query');},
    resolverPlanUsuario:async()=>({plan:{code:'COMPLETO'},subscription:{plan_code:'COMPLETO'}}),
@@ -57,7 +57,7 @@ export async function verifyCoreEmailRuntime(source){
   return {run:options=>ctx.runEmailAlertsSweep(env,{source:'cron',slot_key:'2026-12-03_14',target_user_id:uid,...options}),sent,logs,get attempts(){return attempts},get marked(){return marked},get reserved(){return reserved},get finalized(){return finalized},get unexpected(){return unexpected}};
  }
  const results=[];
- const check=async(name,fn)=>{try{await fn();results.push({name,pass:true});}catch(e){results.push({name,pass:false,kind:e.name,actual:typeof e.actual==='number'?e.actual:undefined,expected:typeof e.expected==='number'?e.expected:undefined});}};
+ const check=async(name,fn)=>{try{await fn();results.push({name,pass:true});}catch(e){results.push({name,pass:false,kind:e.name,missing:e.name==='ReferenceError'?/^([A-Za-z_$][\w$]*) is not defined$/.exec(e.message)?.[1]||'unknown':undefined,actual:typeof e.actual==='number'?e.actual:undefined,expected:typeof e.expected==='number'?e.expected:undefined});}};
  await check('valid published offer sends once and marks delivery',async()=>{const f=fixture();const r=await f.run();assert.equal(r.sent_count,1);assert.equal(f.attempts,1);assert.equal(f.marked,1);assert.equal(f.finalized,1);assert.equal(f.logs[0].status,'sent_alert_digest');assert.equal(f.unexpected,0);});
  await check('expired closed or missing deadline offers excluded',async()=>{const f=fixture({rows:[offer(1,'2026-12-03T14:00:00Z'),offer(2,'2026-12-03T15:00:00Z','CERRADA'),offer(3,'')]});assert.equal((await f.run()).sent_count,0);assert.equal(f.attempts,0);assert.equal(f.reserved,0);});
  await check('mixed offers send only current offer',async()=>{const f=fixture({rows:[offer(1),offer(2,'2026-12-03T14:00:00Z')]});assert.equal((await f.run()).notified_alerts_count,1);assert.equal(f.marked,1);assert.ok(!f.sent[0].htmlContent.includes('fixture-2'));});
