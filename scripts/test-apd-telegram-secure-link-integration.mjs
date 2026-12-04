@@ -51,9 +51,10 @@ function fixture(baseFetchOverride) {
   };
   const baseCalls=[];
   const candidate=buildApdTelegramSecureLinkCandidate({
-    baseFetch:baseFetchOverride||(async(request)=>{baseCalls.push(request.url);return new Response('delegated',{status:202});}),
+    baseFetch:baseFetchOverride||(async(request)=>{baseCalls.push(request.url);return new Response('delegated',{status:new URL(request.url).pathname==='/api/telegram/webhook'?200:202});}),
     authenticate:async(request)=>request.headers.get('Authorization')==='Bearer fixture-session'?user:null,
     rpc,
+    getTelegramStatus:async()=>({status:200,body:{allowed_by_plan:true,user_id:USER}}),
     botUsername:'fixture_bot',
     getWebhookSecret:()=>SECRET
   });
@@ -238,24 +239,45 @@ test('adapter intercepts secure Telegram routes around the real offline Worker a
     return telegramWorker.fetch(request,env,ctx);
   });
   const originalFetch=globalThis.fetch;
-  let forbiddenFetches=0;
-  globalThis.fetch=async()=>{forbiddenFetches++;throw new Error('network_disabled_in_offline_test');};
+  let unexpectedFetches=0;
+  globalThis.fetch=async(input)=>{
+    const url=new URL(String(input));
+    if(url.hostname!=='offline.supabase.invalid'){
+      unexpectedFetches++;
+      throw new Error('network_disabled_in_offline_test');
+    }
+    return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});
+  };
+  const kv=new Map();
+  const runtimeEnv={
+    SUPABASE_URL:'https://offline.supabase.invalid',
+    SUPABASE_SERVICE_ROLE_KEY:'fixture-only',
+    TELEGRAM_WEBHOOK_SECRET:SECRET,
+    EMAIL_SWEEP_STATE:{get:async key=>kv.get(key)||null,put:async(key,value)=>kv.set(key,value)}
+  };
   try{
     const issued=await postLink(f.candidate);
     assert.equal(issued.status,200);
     const token=new URL((await issued.json()).bot_link).searchParams.get('start');
     assert.equal(f.baseCalls.length,0);
-    assert.equal((await webhook(f.candidate,'/start '+token)).status,200);
-    assert.equal(f.baseCalls.length,0);
+    const update={message:{chat:{id:987654,type:'private'},from:{id:987654,is_bot:false},text:'/start '+token}};
+    const linked=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/webhook',{
+      method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':SECRET,'Content-Type':'application/json'},body:JSON.stringify(update)
+    }),runtimeEnv,{});
+    assert.equal(linked.status,200);
+    assert.equal(f.baseCalls.length,1);
+    const state=JSON.parse(kv.get('telegram:user:'+USER));
+    assert.equal(state.connected,true);
+    assert.equal(state.chat_id,'987654');
     assert.equal((await webhook(f.candidate,'/start '+USER)).status,400);
-    assert.equal(f.baseCalls.length,0);
+    assert.equal(f.baseCalls.length,1);
     const delegated=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/pid-listados'),{},undefined);
     assert.equal(delegated.status,200);
     const body=await delegated.json();
     assert.equal(body.ok,true);
     assert.ok(Array.isArray(body.listados));
-    assert.equal(f.baseCalls.length,1);
-    assert.equal(forbiddenFetches,0);
+    assert.equal(f.baseCalls.length,2);
+    assert.equal(unexpectedFetches,0);
   } finally {
     globalThis.fetch=originalFetch;
   }
