@@ -1,6 +1,7 @@
 import {issueTelegramLink,consumeTelegramLink} from './apd-telegram-link-candidate.mjs';
 
 export const TELEGRAM_LINK_CANDIDATE_ONLY=true;
+const secureUuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function corsHeaders() {
   return {
@@ -55,10 +56,21 @@ async function verifyWhatsAppSignature(request,appSecret,crypto) {
 
 async function suppressLegacyTelegramLink(response) {
   const body=await response.clone().json().catch(()=>null);
-  if(!body||typeof body!=='object'||Array.isArray(body)||!Object.hasOwn(body,'bot_link'))return response;
+  if(!body||typeof body!=='object'||Array.isArray(body))return response;
   const safe={...body};
-  delete safe.bot_link;
-  safe.link_endpoint='/api/telegram/link';
+  let changed=false;
+  if(Object.hasOwn(safe,'bot_link')) {
+    delete safe.bot_link;
+    safe.link_endpoint='/api/telegram/link';
+    changed=true;
+  }
+  if(safe.state&&typeof safe.state==='object'&&Object.hasOwn(safe.state,'bot_link')) {
+    safe.state={...safe.state};
+    delete safe.state.bot_link;
+    safe.state.link_endpoint='/api/telegram/link';
+    changed=true;
+  }
+  if(!changed)return response;
   const headers=new Headers(response.headers);
   headers.set('Cache-Control','private, no-store');
   return new Response(JSON.stringify(safe),{
@@ -70,20 +82,22 @@ async function suppressLegacyTelegramLink(response) {
 
 /**
  * Builds an isolated fetch adapter for a proposed Telegram integration.
- * The caller must supply an active-session authenticator and a service-role
- * RPC adapter. This factory does not contact external services by itself.
+ * The caller must supply an active-session authenticator, a plan-status reader,
+ * and a service-role RPC adapter. This factory does not contact external services by itself.
  */
 export function buildApdTelegramSecureLinkCandidate({
   baseFetch,
   authenticate,
   rpc,
+  getTelegramStatus,
   botUsername,
   getWebhookSecret,
   crypto=globalThis.crypto
 }) {
   if(typeof baseFetch!=='function'||typeof authenticate!=='function'||
-     typeof rpc!=='function'||!botUsername||typeof getWebhookSecret!=='function') {
-    throw new TypeError('Telegram candidate requires baseFetch, session auth, RPC, bot name and secret resolver');
+     typeof rpc!=='function'||typeof getTelegramStatus!=='function'||
+     !botUsername||typeof getWebhookSecret!=='function') {
+    throw new TypeError('Telegram candidate requires baseFetch, session auth, plan status, RPC, bot name and secret resolver');
   }
 
   return {
@@ -99,14 +113,31 @@ export function buildApdTelegramSecureLinkCandidate({
       if(url.pathname==='/api/telegram/link') {
         if(request.method==='OPTIONS')return new Response(null,{status:204,headers:corsHeaders()});
         if(request.method!=='POST')return responseFor({status:405,body:{ok:false,error:'method_not_allowed'}});
-        const result=await issueTelegramLink({
-          request,
-          authenticate:req=>authenticate(req,env),
-          rpc:(name,args)=>rpc(name,args,env),
-          botUsername:typeof botUsername==='function'?botUsername(env):botUsername,
-          crypto
-        });
-        return responseFor(result);
+        const auth=await authenticateStatusRequest(request,env,url,authenticate);
+        if(auth.response)return auth.response;
+        let status;
+        try { status=await getTelegramStatus(request,env,ctx); }
+        catch { return responseFor({status:503,body:{ok:false,error:'telegram_status_unavailable'}}); }
+        if(status?.status!==200)
+          return responseFor({status:503,body:{ok:false,error:'telegram_status_unavailable'}});
+        if(status?.body?.allowed_by_plan!==true)
+          return responseFor({status:403,body:{ok:false,error:'telegram_not_allowed_by_plan'}});
+        try {
+          const result=await issueTelegramLink({
+            request,
+            authenticate:async()=>auth.user,
+            rpc:(name,args)=>{
+              if(name==='apd_telegram_issue_link'&&args?.p_user_id!==auth.user.id)
+                throw new Error('issue_owner_mismatch');
+              return rpc(name,args,env);
+            },
+            botUsername:typeof botUsername==='function'?botUsername(env):botUsername,
+            crypto
+          });
+          return responseFor(result);
+        } catch {
+          return responseFor({status:503,body:{ok:false,error:'telegram_link_unavailable'}});
+        }
       }
 
       if(url.pathname==='/api/guardar-preferencias'&&request.method==='POST') {
@@ -126,13 +157,32 @@ export function buildApdTelegramSecureLinkCandidate({
         const text=update?.message?.text;
         if(isStartCommand(text)) {
           const configuredSecret=getWebhookSecret(env);
-          const result=await consumeTelegramLink({
-            request,
-            configuredSecret,
-            rpc:(name,args)=>rpc(name,args,env),
-            crypto
+          let result;
+          try {
+            result=await consumeTelegramLink({
+              request:request.clone(),
+              configuredSecret,
+              rpc:(name,args)=>rpc(name,args,env),
+              crypto
+            });
+          } catch {
+            return responseFor({status:503,body:{ok:false,error:'telegram_link_unavailable'}});
+          }
+          if(result.status!==200||!secureUuidPattern.test(String(result.verifiedUserId||'')))
+            return responseFor(result);
+          const internalUpdate={
+            ...update,
+            message:{...update.message,text:'/start '+result.verifiedUserId}
+          };
+          const internalHeaders=new Headers(request.headers);
+          internalHeaders.delete('Content-Length');
+          internalHeaders.delete('Content-Encoding');
+          const internalRequest=new Request(request.url,{
+            method:'POST',
+            headers:internalHeaders,
+            body:JSON.stringify(internalUpdate)
           });
-          return responseFor(result);
+          return await suppressLegacyTelegramLink(await baseFetch(internalRequest,env,ctx));
         }
       }
 
