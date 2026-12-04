@@ -109,3 +109,35 @@ La etiqueta heredada usa “Completo (acceso heredado)” sin presentar como nue
 - **Checks estáticos/readback:** import dinámico presente en index, ambos query versions actuales, llamadas de resumen a `planNombreHumano`, los cuatro códigos heredados siguen en el resolver y los dos textos del comparador ya no exponen Insigne. No se ejecutaron browser tests o workflows.
 - **Avance verificable de la consolidación visual: 90%.** Se verificó el punto de entrada, la propagación en el resumen y la invalidación de caché; el 10% restante es validación visual en navegador y cotejo con el Documento Maestro, que todavía devuelve 404 desde Google Drive.
 - **Reversión adicional:** revertir el cambio de cache bust del comparador con `974fbb4d359d0581d2a024602d1d338bdac620da`; revertir el cambio del informe por separado. Los commits anteriores de implementación del plan figuran en la sección de reversión previa.
+
+
+---
+
+## Vínculo Telegram mediante enlace temporal (2026-12-04)
+
+- **Rama:** `lab/alertasapd-frontend-hardening-20261204`
+- **Head antes de este informe:** `d2b4f6ecc428a43dc2bf92a6c959a09d0045cb2f`
+- **Base de laboratorio:** `integration/apd-stabilization-offline-20261127` — `6b420267831d75f716daed0cda40ad789caa94ff`.
+
+### Trabajo y archivos
+
+- `telegram_feature_patch.js`: propaga `link_endpoint` del status al render inicial. Si el valor es exactamente `/api/telegram/link`, el botón Conectar es un botón UI que envía `POST` vía `workerFetchJson`, sin IDs de usuario en payload; captura la sesión y cancela la navegación si cambió durante la respuesta. Envía cuerpo vacío JSON con `credentials: omit`, `redirect: error` y `cache: no-store`. El helper agrega el Bearer de sesión.
+- Se acepta únicamente una respuesta `ok:true`, `expires_in:300` y `bot_link` HTTPS, host exacto `t.me`, sin puerto/credenciales/hash, ruta idéntica al `bot_username` anunciado y único parámetro `start` con token base64url de 43 caracteres. Sólo entonces se navega al enlace recibido.
+- Para un status sin `link_endpoint`, se conserva el anchor `bot_link` legado. En estado ya conectado, el CTA de abrir bot usa el username verificado y abre sólo `https://t.me/<bot>`, sin reutilizar un token de conexión.
+- `telegram_live_refresh_patch.js`: el refresco usa el mismo helper compartido para no reemplazar el botón nuevo por un anchor legado; si encuentra el endpoint pero no está cargado el helper compartido, no restaura ningún link.
+- `index.html`: query markers de ambos patches se actualizan a `v=20261204-secure-link1`.
+- `scripts/test-apd-telegram-link-ui-contract.mjs`: nuevo harness offline `node:test` con pruebas de URL temporal, fallback legado, renderizador compartido, autenticación y cache bust.
+
+### Decisiones, verificación y resultados
+
+- El camino nuevo se activa sólo ante el valor exacto que anuncia el endpoint; los statuses del Worker que no lo anuncian siguen utilizando el comportamiento ya existente.
+- Readback GitHub de los cinco assets/harness; `new Function` parseó ambos patches. En V8 ejecuté 10 grupos de comprobaciones offline sobre la acción, fallback, respuesta válida, rechazo de host/bot/protocolo/query/token, endpoint propagado, refresh fail-closed y cache bust: **10/10 PASS**.
+- No corrí `node --test`: el entorno de trabajo no contiene un checkout/runner del repositorio; el harness queda listo para ejecutarse en un checkout autorizado con `node --test scripts/test-apd-telegram-link-ui-contract.mjs`. No se usó browser, Worker activo, proveedor, Actions ni red externa.
+- No se demostró si el Worker activo anuncia ya `link_endpoint` ni se invocó el endpoint. Si no lo anuncia, permanece el fallback anterior.
+
+### Errores, avance, pendientes y reversión
+
+- **Errores:** no se observaron errores de sintaxis/readback. No hubo ejecución Node real ni prueba en navegador.
+- **Avance verificable: 85% del alcance de esta tanda.** Los dos patches implementan el contrato, el status se propaga, el refresh conserva la acción, y el harness está agregado; 10/10 comprobaciones V8 pasan. El 15% restante es correr el harness y validar el click flow en navegador con status simulado/endpoint autorizado.
+- **Pendientes:** correr el test Node offline en un checkout; prueba browser sin proveedor; confirmar desde telemetría/configuración autorizada el contrato de `bot_username`, `link_endpoint` y expiry=300 antes de activarlo. No hacer llamada live.
+- **Reversión:** revertir en orden inverso `d2b4f6ecc428a43dc2bf92a6c959a09d0045cb2f` (harness), `7edac08bb5a1c7db431e9674eb2b4c00ae2c1edd` (cache bust), `d944a73e4700ec5aa05cb502e32fdbfeca347971` (refresh renderer) y `1c613517952a571ce0b8094c505764f7295b5a19` (UI POST/validación). No se modificó Worker/backend ni producción.
