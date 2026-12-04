@@ -12,7 +12,7 @@
 
 ## Trabajo realizado
 
-- Revisé la página informativa `alertas-apd.html`, el punto de montaje del panel en `index.html` y el renderizado de alertas en `app_v2.js), todos obtenidos desde la base indicada.
+- Revisé la página informativa `alertas-apd.html`, el punto de montaje del panel en `index.html` y el renderizado de alertas en `app_v2.js`, todos obtenidos desde la base indicada.
 - Confirmé que el hallazgo de accesibilidad del estado vacío continúa presente en esta base.
 - Consulté en modo lectura el Documento Maestro indicado y el estado de PR #361.
 - No accedí a producción ni a servicios live, datos de usuarios o proveedores externos.
@@ -36,7 +36,7 @@
   - `app_v2.js:1444`: el estado sin coincidencias para el filtro de jornada sí usa `role="status"`.
   - `app_v2.js:1449-1454`: el estado sin alertas compatibles se crea sin `role="status"`.
   - El carrusel reescribe el contenido del panel al cambiar de oferta; no observé una región viva en el contenedor.
-- El Documento Maestro registra como último estado consultado la evaluación del protocolo de vinculación verificada de Telegram candidata en el commit `6b420267), con pruebas independientes 7/7; su registro informa CI todavía en curso/fallido parcialmente y pendientes de integración de Worker/UI y pruebas. No interpreté ese dato como evidencia de pruebas frontend ni de producción.
+- La consulta actual de CI para el head `6b420267831d75f716daed0cda40ad789caa94ff` registra 38 success, 4 skipped, 1 failure y 0 activos. El único fallo fue `APD commercial consolidation policy (offline only)`: `Chrome timeout` en `scripts/test-apd-commercial-browser.mjs`, tras pasar 44/44 subtests previos. Corresponde a consolidación comercial offline, no al módulo de alertas ni al hallazgo frontend, y no es evidencia de un fallo en producción.
 - Los metadatos consultados muestran PR #361 en estado draft, abierto y mergeable; no equivale a aprobación ni despliegue.
 
 ## Errores
