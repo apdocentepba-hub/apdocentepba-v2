@@ -4,9 +4,9 @@ import {createHash} from 'node:crypto';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
 import {routeDispatchInventory} from './apd-worker-active-preflight.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
-const pin='9b2031d7af4d42adf6f32a503cc322ffe88dc48bda26b9fed97835feccff9629';
+const approvedInputs=new Set(['9b2031d7af4d42adf6f32a503cc322ffe88dc48bda26b9fed97835feccff9629','e38fa8cac2141f385b89989aefdf31b1b2d6237c1b971937d17d665cda7da250']);
 export function stageCoreLogout(source){
- assert.ok(sha(source)===pin,'Unknown redacted candidate');
+ const inputSha256=sha(source);\n assert.ok(approvedInputs.has(inputSha256),'Unknown redacted candidate');
  assert.ok(!source.includes('/account/logout'),'Logout route already present; inspect');
  const anchor='    if (path === `${API_URL_PREFIX3}/account/profile`) {';
  assert.ok(source.split(anchor).length===2,'Unknown route anchor');
@@ -31,5 +31,5 @@ export function stageCoreLogout(source){
  b.delete('/account/logout');
  assert.ok(JSON.stringify([...a])===JSON.stringify([...b]),'Other routes changed');
  verifyTrialCandidateSyntax(candidate);
- return {candidate,inputSha256:pin,candidateSha256:sha(candidate),approvedForDeploy:false,sourceExported:false};
+ return {candidate,inputSha256,candidateSha256:sha(candidate),approvedForDeploy:false,sourceExported:false};
 }

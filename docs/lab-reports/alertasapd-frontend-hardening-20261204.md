@@ -90,7 +90,7 @@ La etiqueta heredada usa “Completo (acceso heredado)” sin presentar como nue
 - Aserciones estáticas posteriores a la edición: desaparecieron `Plan Insigne` y `Insigne vigente` de los textos de interfaz editados; los cuatro códigos de compatibilidad heredados permanecen. La referencia de caché apunta a la nueva revisión.
 - `new Function(app_v2.js)` pasó en el entorno V8 de esta sesión.
 - No se ejecutaron pruebas de navegador, suites, workflows, checkout ni backend. No se agregaron pruebas porque el cambio es sólo de etiquetas y no se modificó el espacio de archivos de pruebas.
-- No se encontró una referencia cargadora de `apd_comparador_panel.mjs` en `index.html`, `app_v2.js` o `panel_tabs_patch.js`; el cambio en ese módulo queda sujeto a confirmar su ruta de carga antes de release.
+- En esta revisión posterior se confirmó el importador dinámico del comparador en `index.html` (línea 439 antes del cache bust), condicionado a ofertas, perfil de horarios o cliente de diario; no es un módulo huérfano.
 
 ### Errores, avance, pendientes y reversión
 
@@ -98,3 +98,14 @@ La etiqueta heredada usa “Completo (acceso heredado)” sin presentar como nue
 - **Avance verificable de esta tanda: 80%.** Los 3 archivos fuente previstos están actualizados y los checks estáticos pasaron. El 20% restante corresponde a confirmar Maestro/ruta de carga y ejecutar QA visual/regresión antes de release.
 - **Pendientes:** confirmar la decisión vigente del Maestro; identificar y verificar el importador real del comparador; hacer revisión de escritorio/móvil y regresión del resumen/selector cuando haya catálogo sintético permitido; revisar que usuarios con planes heredados vean su estado y precio contratado sin cambios.
 - **Reversión:** revertir en orden inverso los commits de esta tanda `86f5507e791d1ea8f6cfbeb23dcaadc3fa2b6682` (cache bust), `5916cbc8431159b5fa05913bbe2a8d4d5ce94373` (mensajes del comparador) y `6e67cd9c2502059758a4e2abce733322a2109cb5` (nombres mostrados). Revertir el commit del informe por separado si se desea retirar sólo este registro.
+
+
+## Verificación posterior: wiring y visualización de nombres
+
+- **Head previo:** `974fbb4d359d0581d2a024602d1d338bdac620da`.
+- **Importador real confirmado:** el script inline de `index.html` hace `import('./apd_comparador_panel.mjs?v=20261128-schedule1')` dentro del bloque que sincroniza la pestaña Alertas. Se carga cuando hay ofertas, el host de horarios del perfil o el cliente del diario; si falla, oculta el comparador. El módulo no está huérfano y no agregué una nueva entrada.
+- **Cache bust aplicado:** `index.html` ahora solicita `apd_comparador_panel.mjs?v=20261204-plan-labels`, para que el copy editado no quede detrás de la URL anterior. El mismo HTML ya carga `app_v2.js?v=21&rev=20261204-plan-labels`.
+- **Propagación de labels:** `app_v2.js` ejecuta `planNombreHumano(plan, subscription)` al construir el resumen visible (líneas 2048 y 2105 en el readback actual). La función normaliza `FREE` a Gratis, `COMPLETO` a Completo, `TRIAL_14D` a Prueba de Completo, y códigos heredados al rótulo Completo (acceso heredado), antes de aceptar un `display_name` histórico.
+- **Checks estáticos/readback:** import dinámico presente en index, ambos query versions actuales, llamadas de resumen a `planNombreHumano`, los cuatro códigos heredados siguen en el resolver y los dos textos del comparador ya no exponen Insigne. No se ejecutaron browser tests o workflows.
+- **Avance verificable de la consolidación visual: 90%.** Se verificó el punto de entrada, la propagación en el resumen y la invalidación de caché; el 10% restante es validación visual en navegador y cotejo con el Documento Maestro, que todavía devuelve 404 desde Google Drive.
+- **Reversión adicional:** revertir el cambio de cache bust del comparador con `974fbb4d359d0581d2a024602d1d338bdac620da`; revertir el cambio del informe por separado. Los commits anteriores de implementación del plan figuran en la sección de reversión previa.

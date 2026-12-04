@@ -2,36 +2,36 @@
 
 ## Alcance
 
-Rama agregadora de laboratorio basada en `integration/apd-stabilization-offline-20261127` (`6b420267831d75f716daed0cda40ad789caa94ff`). Consolida cuatro trabajos especializados y el informe de auditoría de seguridad. No modifica `integration`, `main`, servicios ni producción. Sin PR ni ejecución hospedada de Actions.
+Rama agregadora descartable basada en `integration/apd-stabilization-offline-20261127`, base `6b420267831d75f716daed0cda40ad789caa94ff`. Conserva los cambios en ramas lab; no modifica integración, main, producción, servicios ni secretos. No PR ni Actions hospedadas.
 
-## Ramas y evidencia
+## Ramas e informes
 
-- Frontend: `lab/alertasapd-frontend-hardening-20261204`, HEAD `03d2de38d6d555e35b3c83786e5a9c5b176e5438`, 6 commits sobre base, 0 detrás. Ajusta registro/login/logout y labels Gratis/Completo, conserva códigos heredados; parseo y checks estáticos reportados PASS. Sin pruebas funcionales. El comparador cambia textos, pero su inclusión en el bundle no está confirmada.
-- Regresiones: `lab/alertasapd-functional-regressions-20261204`, HEAD `1af7ea4d068caafd7c01718343bef86450957351`, 11 commits, 0 detrás. Añade casos de horario UTC→ART y entitlement email por FREE/COMPLETO/TRIAL y workflow offline. Las suites timezone y entitlement corrieron localmente en snapshot temporal: **7/7 PASS**. No certifican el Worker activo; no se ejecutaron Actions. La política de permiso de email para FREE queda sin aprobación.
-- Canales: `lab/alertasapd-core-stabilization-20261204`, HEAD `4e20e6cfa99fc42312e9440396835011c299e2f8`, 15 commits, 0 detrás. El candidato endurece sesión validada en perfil/listados, test-send WhatsApp admin-only, enmascara respuesta Meta, exige entitlement y HMAC, y quita token de verificación por defecto. Builder PASS y suite propia 17/17; sin pruebas reales.
-- Telegram: `lab/alertasapd-telegram-secure-link-20261204`, HEAD `b9767bb0529c572710525a2ff51fa7fb7b1e37f0`, 8 commits, 0 detrás. Adaptador de enlace aleatorio de un uso/5 min, digest, webhook autenticado, sin UUID legacy; suite combinada 14/14 PASS. No se monta en Worker/UI ni se verifica SQL/RLS/service_role en PostgreSQL.
-- Seguridad: `lab/alertasapd-security-review-20261204`; informe revisa 10 áreas del snapshot. Hallazgos documentados, sin atribuirlos al Worker activo por diferencia de hash.
+- Frontend: `lab/alertasapd-frontend-hardening-20261204`, HEAD `84ca68680e76f1f30bcd1f49a9c75026a840294c`, 8 commits/0 detrás. Corrige flujos de registro, login, logout y nombres visibles Gratis/Completo; verificación estática confirma que el comparador se importa desde `index.html`, hay cache bust y los labels aparecen en resumen y panel. `app_v2.js` parsea. Sin pruebas de navegador o mobile.
+- QA/regresiones: `lab/alertasapd-functional-regressions-20261204`, HEAD `17eeed96f8609434e65ea7ecee540be0bdafb5ba`, 12 commits/0 detrás. Agrega timezone UTC→ART y matriz email. Suites ejecutadas en snapshot local temporal: **7/7 PASS**. El test de extracción de funciones fue corregido; no Actions hosted. Caracteriza el helper del snapshot, no define la política comercial de email para FREE ni prueba el Worker activo.
+- Canales/registro: `lab/alertasapd-core-stabilization-20261204`, HEAD `c897f2a30988a4accacf225f6f5948258df9cd21`, 19 commits/0 detrás. Gates por sesión para perfil/listados, test-send WhatsApp admin-only, HMAC y gate de suscripción, sin secreto default ni respuesta cruda Meta. Suite de canal **17/17 PASS**; suites offline relacionadas **17/17 PASS**. El builder comercial ahora compone Core V2→acceso comercial→trial y fija hashes de redacción/logout. QA sintética de cuenta, registro, login y revocación **16/16 PASS**, incluye TRIAL_14D. Sin llamadas externas ni escrituras productivas.
+- Telegram: `lab/alertasapd-telegram-secure-link-20261204`, HEAD `b9767bb0529c572710525a2ff51fa7fb7b1e37f0`, 8 commits/0 detrás. Link aleatorio y de un uso, solo digest, 5 minutos y webhook autenticado; suite **14/14 PASS**. No conectado a Worker/UI; SQL/RLS/service_role requiere validación en PostgreSQL.
+- Auditoría: `lab/alertasapd-security-review-20261204`; 10/10 áreas del snapshot revisadas. Los hallazgos no se atribuyen al módulo Cloudflare activo porque los hashes no coinciden.
 
-Los diffs son disjuntos por archivo entre las cuatro ramas; el agregado conserva el workflow modificado sólo en la rama de regresiones. Los informes de cada agente detallan archivos, decisiones, pruebas, errores, avance y reversión.
+## Verificaciones locales del coordinador
 
-## Verificación adicional del coordinador
+- Email/timezone: 7/7 PASS.
+- Canal privado: 17/17 PASS.
+- Suites offline complementarias de entitlement, Telegram helper, WhatsApp, core composition y consulta: 17/17 PASS.
+- Telegram secure link combinado: 14/14 PASS.
+- Account runtime con trial comercial, registro redacted y logout: 16/16 PASS; `externalNetwork=false`, `productionWrites=0`, `scheduledInvoked=false`.
+- Composición del Worker histórico: `apd-worker-composition --snapshot-only` PASS en 3 etapas, source SHA `335a62e1ab6127cf50b38000845766c7d7d5e2c314e2e002e996e41ace146a9c`, candidato `18e7c44e9f8cf03d0775fc59fd74c26a253063499ea82dc291cc16120665be18`. El reporte señala que ese snapshot no contiene rutas de schedule/diary actuales; no es candidato de despliegue ni el Worker activo.
+- El primer QA de cuenta sin etapa comercial falló 1/16 porque creaba `TRIAL_7D`; quedó resuelto en el candidate builder por la composición exacta `stageCommercialAccess → stageTrialHelpers`, que produce el flujo comercial esperado para altas nuevas. No se modificó la política de historial legado.
+- Push-run lookup para los commits lab consultados: cero workflows hosted. No se iniciaron Actions pagas.
 
-En el snapshot local fijado por el manifiesto, composición Core V2 produjo SHA `bb499ed7593c0d5450d06d65da043a624b0b11d79158ecd1a64566c9123ae106`. La prueba sintética de registro/login/logout pasó 15/16 escenarios: el alta generó `TRIAL_7D`, fallando la expectativa de trial comercial actual. El código de prueba comercial ya existente transforma ese helper en `TRIAL_14D`, pero no fue posible componer esa etapa en este snapshot incompleto porque faltan `scripts/apd-commercial-policy.mjs` y `scripts/apd-account-schedule-core.mjs`. No se cambió la política ni se editó ese runtime incompleto. Esto queda como fallo de composición/fixture pendiente de reproducir en checkout completo; no es evidencia del Worker activo. El QA sintético no hizo escrituras productivas ni llamadas externas.
+## Pendientes que bloquean V2
 
-## Pendientes que bloquean el cierre V2
+- El Worker activo exacto sigue sin source exportado; correlacionar selector y eventos de Brevo para la cuenta `ayegrz@gmail.com`. Los logs agregados no prueban intento ni entrega por cuenta.
+- Integrar el enlace Telegram en runtime/UI y validar RPC, RLS y permisos `service_role` en staging. WhatsApp necesita prueba con configuración Meta de ensayo para recepción, envío y permisos.
+- Confirmar política de email para FREE conforme al contrato vigente.
+- Ejecutar una revisión mobile real y validar signup/login/logout con una cuenta de ensayo en staging; las pruebas sintéticas no equivalen a esas rutas reales.
+- Custodia y recuperación externa del backup: descarga del artefacto de 603,177,273 bytes superó el límite del conector de 512 MiB; el backup anterior de Drive se conserva.
+- No desplegar ni declarar V2 estable hasta confirmar Worker/servicios reales y cerrar estos gates.
 
-- Confirmar hash/source exactos del Worker activo y ejecutar el selector de correo sobre esa versión; resolver la exclusión de `ayegrz@gmail.com` con eventos de proveedor. Los registros agregados no confirman el intento por cuenta.
-- Integrar y verificar Telegram en runtime, frontend y PostgreSQL de staging; validar con la cuenta de ensayo autorizada. WhatsApp requiere webhook/config Meta de ensayo y pruebas reales de recepción/envío/permisos.
-- Ejecutar suites agregadas offline en checkout completo; no disparar Actions hasta confirmar que no generan costo.
-- Resolver el fixture del trial `TRIAL_7D` y la política de email para FREE con contrato vigente, sin conceder permisos por inferencia.
-- Verificar acceso externo y recuperación del respaldo. La descarga del artefacto de 603,177,273 bytes excede el tope del conector (512 MiB); el backup anterior en Drive permanece intacto.
-- Pruebas reales de registro/inicio/cierre de sesión, correo y canales siguen pendientes por falta de entorno de staging; no se enviaron mensajes reales.
-- No desplegar ni declarar V2 estable/completa hasta cerrar los puntos anteriores y revisar el resultado integrado.
+## Archivos y reversión
 
-## Archivos incorporados
-
-Este commit agrega/modifica sólo los archivos contenidos en las ramas citadas y este informe. No edita `worker-live/worker_hotfix.js`, `wrangler.toml` ni secretos.
-
-## Reversión
-
-Rama descartable: revertir el commit agregador o mover únicamente `lab/alertasapd-v2-integration-20261204` al SHA base indicado. Las cuatro ramas fuente permanecen independientes.
+El agregado incorpora los archivos de las ramas citadas, sin editar `worker-live/worker_hotfix.js`, `wrangler.toml` ni secretos. Para revertirlo, regresar la rama `lab/alertasapd-v2-integration-20261204` al SHA base; las ramas fuente siguen intactas.
