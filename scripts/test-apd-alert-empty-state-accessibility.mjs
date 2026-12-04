@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const app = fs.readFileSync(new URL('../app_v2.js', import.meta.url), 'utf8');
+
+test('successful empty alert result is announced as a status', () => {
+  assert.match(app, /<div class="empty-state" role="status">\s*<p>No hay alertas compatibles todavía\.<\/p>/);
+});
+
+test('empty result after schedule filtering remains an announced status', () => {
+  assert.match(app, /Ninguna alerta tiene un horario verificable que encaje con tu jornada[\s\S]*?role="status"/);
+});
+
+test('alert query failure remains an alert, distinct from a successful empty result', () => {
+  assert.match(app, /msg\.setAttribute\("role", "alert"\)/);
+  assert.match(app, /No pudimos verificar tus alertas actuales/);
+});
