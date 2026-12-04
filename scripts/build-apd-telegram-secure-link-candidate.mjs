@@ -61,6 +61,14 @@ export function buildApdTelegramSecureLinkCandidate({
     fetch:async(request,env,ctx)=>{
       const url=new URL(request.url);
       if(url.pathname==='/api/telegram/status'&&request.method==='GET') {
+        let authUser;
+        try { authUser=await authenticate(request,env); }
+        catch { return responseFor({status:503,body:{ok:false,error:'auth_unavailable'}}); }
+        if(!authUser?.id||authUser.activo!==true)
+          return responseFor({status:401,body:{ok:false,error:'unauthorized'}});
+        const requestedUserId=String(url.searchParams.get('user_id')||'').trim();
+        if(requestedUserId&&requestedUserId!==String(authUser.id)&&authUser.es_admin!==true)
+          return responseFor({status:403,body:{ok:false,error:'forbidden'}});
         return await suppressLegacyTelegramLink(await baseFetch(request,env,ctx));
       }
 
