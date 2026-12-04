@@ -18,7 +18,7 @@
     if (key === 'TRIAL_7D') return 'Prueba 7 días';
     if (key === 'PLUS') return 'Plus';
     if (key === 'PREMIUM' || key === 'PRO') return 'Premium';
-    if (key === 'INSIGNE') return 'Insigne';
+    if (key === 'INSIGNE') return 'Completo (acceso heredado)';
     return key;
   }
 
