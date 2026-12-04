@@ -35,9 +35,9 @@ La cobertura previa de sesión era parcial: los harnesses de status y test-send 
 ## Límites y bloqueo preciso
 
 - El candidato es un bundle transformado de `worker-live/worker_hotfix.js`; **no es una composición runtime con `worker_telegram_hotfix.js`** ni demuestra que ese wrapper legado esté endurecido.
-- Incluso con el runner, los tests extraen handlers y helpers con VM; no ejercitan el `default.fetch` del Worker completo ni una integración HTTP/Supabase. HMAC/verify-token usan criptografía real local y fixtures; acceso a sesión/usuario se simula en `supabaseSelect`.
-- Por tanto esto acredita guards de handlers/helpers sobre el bundle generado, no routing/deploy ni autenticación frente a servicio real. Para ampliar a prueba del Worker completo falta un harness del export default que inyecte fixtures de Supabase y garantice fallo cerrado de todo acceso de red; ninguna ruta live es necesaria.
-- No pude correr el runner: el directorio de trabajo de esta sesión no es checkout Git (comando local `rtk git status --short --branch` respondió “Not a git repository”). El repositorio se examinó por API de lectura/escritura y no hay runner remoto permitido. **No se declara PASS** para build, syntax check ni suite.
+- El runner **no se ejecutó desde el cwd original**, que no era checkout Git. Sí se ejecutó en un scratch local aislado, armado con archivos cuyos Git blob SHA coincidían con los archivos base de integración; la regresión y el runner se tomaron de esta rama. No se ejecutó código con acceso a servicios.
+- Incluso con ese resultado, los tests extraen handlers y helpers con VM; no ejercitan el `default.fetch` del Worker completo ni una integración HTTP/Supabase. HMAC/verify-token usan criptografía real local y fixtures; acceso a sesión/usuario se simula en `supabaseSelect`.
+- Esto acredita guards de handlers/helpers sobre el bundle generado, no routing/deploy ni autenticación frente a un servicio real. Para ampliar a prueba del Worker completo falta un harness del export default que inyecte fixtures de Supabase y garantice fallo cerrado de todo acceso de red; ninguna ruta live es necesaria.
 
 ## Resultados y avance
 
