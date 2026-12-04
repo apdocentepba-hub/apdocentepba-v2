@@ -98,3 +98,14 @@ test('non-link routes keep delegating to the supplied base worker',async()=>{
   assert.equal(response.status,202);
   assert.equal(f.baseCalls.length,1);
 });
+
+test('link endpoint preflight supports browser Authorization without delegating',async()=>{
+  const f=fixture();
+  const response=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/telegram/link',{
+    method:'OPTIONS',headers:{Origin:'https://alertasapd.example', 'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'}
+  }));
+  assert.equal(response.status,204);
+  assert.equal(response.headers.get('access-control-allow-origin'),'https://alertasapd.example');
+  assert.match(response.headers.get('access-control-allow-headers'),/authorization/i);
+  assert.equal(f.baseCalls.length,0);
+});
