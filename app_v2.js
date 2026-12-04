@@ -2140,18 +2140,22 @@ function renderPlanUI(planInfo) {
 }
 function planNombreHumano(plan, subscription) {
   if (subscription?.source === "fallback_frontend") return "Plan sin verificar";
+  const code = planCodeUI(plan, subscription);
+  if (["INSIGNE", "INSIGNE_ANUAL", "SIGNATURE", "SIGNATURE_ANUAL"].includes(code)) {
+    return "Completo (acceso heredado)";
+  }
+  if (code === "FREE") return "Gratis";
+  if (code === "COMPLETO") return "Completo";
+  if (code === "TRIAL_14D") return "Prueba de Completo";
   if (plan?.display_name) {
     return String(plan.display_name).trim();
   }
-
-  const code = planCodeUI(plan, subscription);
 
   if (subscription?.status === "beta" || plan?.beta) return "Plan Plus (Beta)";
   if (code === "TRIAL_7D") return "Prueba gratis 7 días";
   if (code === "BASIC") return "Plan Básico";
   if (code === "PLUS") return "Plan Plus";
   if (code === "PREMIUM" || code === "PRO") return "Plan Pro";
-  if (code === "INSIGNE") return "Plan Insigne";
 
   return String(plan?.nombre || "Plan").trim() || "Plan";
 }
