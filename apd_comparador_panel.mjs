@@ -192,7 +192,7 @@ function focusComparison() {
   createPrivatePlannerForm({onChanged:()=>{refreshAlertSchedule(); refreshProfileSchedule();render();focusComparison()}})
  );
  else body.appendChild(node('p','apd-comparator-insigne-locked',
-  'Domicilio y compatibilidad de jornadas: disponible con Completo, la prueba vigente o Insigne vigente. '+
+  'Domicilio y compatibilidad de jornadas: disponible con Completo vigente, una prueba vigente o un acceso heredado todavía activo. '+
   'La comparación básica de ofertas sigue disponible.'));
  if(state.privatePlannerAllowed&&selectedSchoolKeys().length&&!state.geoRequested){
   body.appendChild(node('p','apd-comparator-hint',
@@ -869,7 +869,7 @@ function render(){
  if(state.privatePlannerAllowed)
   root.appendChild(createPrivatePlannerForm({onChanged:()=>{refreshAlertSchedule();refreshProfileSchedule();render()}}));
  else root.appendChild(node('p','apd-comparator-insigne-locked',
-  'Comparación con domicilio y jornadas actuales: disponible con Completo, la prueba vigente o Insigne vigente. '+
+  'Comparación con domicilio y jornadas actuales: disponible con Completo vigente, una prueba vigente o un acceso heredado todavía activo. '+
   'Revisá Mi plan si querés acceder a esta función.'));
  if(state.selected.size){
   const selected=selectedOffers();
