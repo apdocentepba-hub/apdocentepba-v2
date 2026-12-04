@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
+import {stageWhatsAppSweepEntitlement} from './apd-whatsapp-sweep-entitlement-stage.mjs';
 
 const source='worker-live/worker_hotfix.js';
 const base=fs.readFileSync(source,'utf8');
@@ -204,34 +205,7 @@ const duplicateDigestSweep=[
 if(candidate.includes(duplicateDigestSweep))candidate=candidate.replace(duplicateDigestSweep,'');
 else if(candidate.split('if (path === "/test-digest" && request.method === "GET") {').length!==2)
   throw new Error('Unexpected duplicate test-digest route state');
-const sweepName='async function runWhatsAppAlertsSweep(env, options = {}) {';
-const start=candidate.indexOf(sweepName),end=candidate.indexOf('\n__name(',start);
-assert.ok(start>=0&&end>start,'Missing WhatsApp sweep');
-const original=[
-  '      if (!String(user?.celular || "").trim()) {',
-  '        skippedCount++;',
-  '        continue;',
-  '      }'
-].join('\n');
-const check=[
-  '      // Check paid entitlement before creating or transmitting any alert.',
-  '      // Fail closed when subscription lookup is unavailable.',
-  '      const resolvedPlanForWhatsApp = await resolverPlanUsuario(env, userId).catch(() => null);',
-  '      if (!resolvedPlanForWhatsApp || !isPlanActivo(resolvedPlanForWhatsApp)) {',
-  '        skippedCount++;',
-  '        continue;',
-  '      }',
-  original
-].join('\n');
-const fn=candidate.slice(start,end);
-const entitlementGuard='const resolvedPlanForWhatsApp = await resolverPlanUsuario(env, userId).catch(() => null);';
-if(fn.split(original).length===2){
-  candidate=candidate.slice(0,start)+fn.replace(original,check)+candidate.slice(end);
-}else if(fn.includes(entitlementGuard)&&fn.includes('!isPlanActivo(resolvedPlanForWhatsApp)')){
-  // Fail-closed subscription lookup is already in this sweep.
-}else{
-  throw new Error('Missing or ambiguous WhatsApp entitlement guard');
-}
+candidate=stageWhatsAppSweepEntitlement(candidate).candidate;
 // Publish an innocuous version marker so the release can reliably detect
 // propagation of this exact code across Cloudflare edges before finalizing.
 const publicVersionAnchor='        version: HOTFIX_VERSION,\n        worker_version: env.WORKER_URL || "ancient-wildflower-cd37"';

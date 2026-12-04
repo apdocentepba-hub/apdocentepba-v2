@@ -162,8 +162,8 @@ test('admin WhatsApp test-send masks destination and omits raw provider response
  assert.equal(body.provider_response,undefined);
 });
 
-function sweepHarness({expired=true,dbFails=false,configured=true}={}){
- const sent=[],lookups=[];
+function sweepHarness({expired=true,dbFails=false,configured=true,planCode='COMPLETO',extra={},allowLegacy=false,active=true,target}={}){
+ const sent=[],lookups=[],built=[];
  const env=configured?{
    WHATSAPP_PHONE_NUMBER_ID:'TEST',WHATSAPP_ACCESS_TOKEN:'TEST',WHATSAPP_TEMPLATE_ALERTA:'TEST'
  }:{};
@@ -173,14 +173,20 @@ function sweepHarness({expired=true,dbFails=false,configured=true}={}){
   clampInt:(_value,_min,_max,fallback)=>fallback,
   supabaseSelect:async()=>[{user_id:'valid'},{user_id:'expired'}],
   obtenerUsuario:async(_env,id)=>({id,activo:true,celular:'+5400000000'}),
-  resolverPlanUsuario:async(_env,id)=>{lookups.push(id);if(dbFails)throw Error('DB unavailable');return {subscription:{status:id==='valid'?'ACTIVE':(expired?'EXPIRED':'ACTIVE')}};},
-  isPlanActivo:resolved=>resolved?.subscription?.status==='ACTIVE',
-  construirAlertasParaUsuario:async(_env,id)=>({ok:true,resultados:[{id:'offer-'+id}]}),
+  resolverPlanUsuario:async(_env,id)=>{
+   lookups.push(id);if(dbFails)throw Error('DB unavailable');
+   return {plan:{code:planCode,feature_flags:{whatsapp:allowLegacy}},subscription:{user_id:id,plan_code:planCode,status:id==='valid'||!expired?'ACTIVE':'EXPIRED',source:planCode==='FREE'?'apd_free_verified':'verified',started_at:'2020-01-01T00:00:00Z',current_period_ends_at:'2099-01-01T00:00:00Z',trial_ends_at:'2099-01-01T00:00:00Z',...extra}};
+  },
+  isPlanActivo:resolved=>active&&resolved?.subscription?.status==='ACTIVE',
+  construirAlertasParaUsuario:async(_env,id)=>{built.push(id);return {ok:true,resultados:[{id:'offer-'+id}]};},
   sendWhatsAppAlertForUser:async(_env,user,item)=>sent.push([user.id,item.id]),
   console:{error:()=>{}}
  };
- const execute=vm.runInNewContext(sweep+'\nrunWhatsAppAlertsSweep',scope);
- return {execute:()=>execute(env,{}),sent,lookups};
+ const helperStart=candidate.indexOf('function apdWhatsAppSweepChannelAllowedV1(');
+ const helperEnd=candidate.indexOf('\n}',helperStart);
+ assert.ok(helperStart>=0&&helperEnd>helperStart,'Missing channel-specific sweep gate');
+ const execute=vm.runInNewContext(candidate.slice(helperStart,helperEnd+2)+'\n'+sweep+'\nrunWhatsAppAlertsSweep',scope);
+ return {execute:()=>execute(env,target?{target_user_id:target}:{}),sent,lookups,built};
 }
 test('WhatsApp cannot send to expired users but keeps paying and manual-grant users',async()=>{
  const h=sweepHarness();
@@ -207,6 +213,24 @@ test('unconfigured WhatsApp channel sends nothing',async()=>{
  assert.equal(r.reason,'not_configured');
  assert.equal(h.sent.length,0);
 });
+test('WhatsApp sweep enforces channel permission before building offers or sending, including targeted runs',async()=>{
+ const cases=[
+  ['FREE',{},false,false],['COMPLETO',{},false,true],['TRIAL_14D',{},false,true],
+  ['COMPLETO',{current_period_ends_at:'2020-01-01T00:00:00Z'},false,false],
+  ['COMPLETO',{status:'PAUSED'},false,false],['COMPLETO',{user_id:'other'},false,false],
+  ['COMPLETO',{source:'fallback_frontend'},false,false],['PLUS',{},false,false],
+  ['PLUS',{},true,true],['UNKNOWN',{},true,false],
+  ['INSIGNE',{source:'manual_admin_grant',current_period_ends_at:null},false,true]
+ ];
+ for(const [planCode,extra,allowLegacy,allowed] of cases){
+  const h=sweepHarness({planCode,extra,allowLegacy,target:'valid'});
+  const r=await h.execute();
+  assert.equal(r.sent_count,Number(allowed),planCode+JSON.stringify(extra));
+  assert.equal(h.sent.length,Number(allowed));
+  assert.equal(h.built.length,Number(allowed));
+ }
+});
+
 test('email diagnostic routes require admin before invoking senders',()=>{
  const routeStarts=[
   'if (path === "/test-mail" && request.method === "GET") {',
