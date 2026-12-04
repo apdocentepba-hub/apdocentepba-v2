@@ -34,4 +34,6 @@ test('updated dashboard assets use fresh cache markers', () => {
   assert.match(index, /telegram_feature_patch\.js\?v=20261204-secure-link2/);
   assert.match(index, /telegram_live_refresh_patch\.js\?v=20261204-secure-link2/);
   assert.match(index, /apd_comparador_panel\.mjs\?v=20261204-schedule-preferences/);
+  assert.match(index, /channel_summary_cleanup\\.js\\?v=20261204-commercialcopy2/);
+  assert.match(index, /account_home_reference_patch\\.js\\?v=20261204-copy1/);
 });
