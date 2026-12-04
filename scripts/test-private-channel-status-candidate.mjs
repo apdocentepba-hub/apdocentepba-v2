@@ -87,8 +87,8 @@ test('profile/listado APIs require a validated session and reject client-supplie
  assert.equal(await pdAuthRun(new Request('https://example.invalid',{headers:{Authorization:'Bearer valid-token'}}),{}, {user_id:'self'}), 'self');
  assert.equal(await pdAuthRun(new Request('https://example.invalid'),{}, {user_id:'other'}), '');
  await assert.rejects(()=>pdAuthRun(new Request('https://example.invalid',{headers:{Authorization:'Bearer valid-token'}}),{}, {user_id:'other'}),/no coincide/);
- assert.equal((candidate.match(/await pdGetAuthedUserId\\(/g)||[]).length,9);
- assert.doesNotMatch(candidate,/const userId = pdGetAuthedUserId\\(/);
+ assert.equal((candidate.match(/await pdGetAuthedUserId\(/g)||[]).length,9);
+ assert.doesNotMatch(candidate,/const userId = pdGetAuthedUserId\(/);
 });
 
 function testSendHarness(role){
