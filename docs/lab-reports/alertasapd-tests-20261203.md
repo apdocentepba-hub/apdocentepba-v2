@@ -67,3 +67,42 @@ No se modificó código, workflows, base de datos ni el Documento Maestro.
 ## Reversión
 
 Este commit agrega solo este informe en la rama de laboratorio. Para revertirlo, revertir el commit que lo crea o eliminar únicamente `docs/lab-reports/alertasapd-tests-20261203.md` en esa misma rama. No requiere revertir cambios de código ni tocar #361.
+
+
+## Ampliación V2 — revisión de pruebas offline y checks CI
+
+- Fecha: 2026-12-03 (ART).
+- Base/commit: `integration/apd-stabilization-offline-20261127` / `6b420267831d75f716daed0cda40ad789caa94ff`.
+- Revisé los resultados CI ya existentes para ese head y los archivos de workflow/test que los generan. **No ejecuté tests en otro entorno**, por instrucción del coordinador. No usé servicios live, no envié mensajes ni subí/reemplacé backups.
+- Ramas y archivos runtime permanecen sin cambios; esta actualización modifica solo este informe.
+
+### Evidencia de pruebas ya ejecutadas en CI
+
+- **Correo, expiración y elegibilidad de canales:** [run 47244800846](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800846), workflow `.github/workflows/apd-abc-expiry-audit.yml`, `ubuntu-latest`. El job offline terminó con **11/11 tests** aprobados para `test-apd-abc-expiry-audit.mjs`, `test-apd-email-delivery-audit.mjs`, `test-apd-channel-query-audit.mjs` y `test-apd-channel-entitlement-audit.mjs`. El fixture PG17 separado informa `races=8`, `unique_winners=8`, `blind_retry_denied=true`, `provider_calls=0`. La auditoría fue de snapshot histórico y marcó `approvedForDeploy=false`, `writes=0`; esto no acredita entrega real de correo.
+- **Compatibilidad horaria, Gratis/Completo y comparación:** [run 47244801177](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244801177), workflow `.github/workflows/apd-comparador-criterios.yml`, `ubuntu-latest`: **170/170 tests** aprobados y Chromium offline aprobado para móvil/escritorio. El resultado de navegador declara `network=localhost_only` y auth sintética. Incluye filtros horarios verificables, horarios ambiguos/incompletos que fallan cerrado y estados del plan; no es una sesión real.
+- **Preferencias efectivas Gratis/Completo:** [run 47244800856](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800856), workflow `.github/workflows/apd-web-preferences-summary.yml`: **13/13 tests** aprobados para `test-apd-web-preferences-summary.mjs` y `test-apd-commercial-effective-preferences.mjs`.
+- **Restauración fixture PG17:** [run 47244800898](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800898), workflow `.github/workflows/apd-consolidated-migrations.yml`, runner `ubuntu-latest` con servicio PostgreSQL 17 descartable. Los marcadores `backup.dump: OK` (dos verificaciones), `APD_RESTORED_RUNTIME_CONTRACT_PASS` y `APD_CONSOLIDATED_BACKUP_RESTORE_PG17_PASS` aparecen en el log. Se creó/restauró un fixture del workflow; no se leyó, subió ni reemplazó ningún backup externo.
+- **Conteo observado del head:** 38 workflows/checks success, 1 failure y 4 skipped. No se disparó una ejecución nueva.
+
+### Chrome: resultado separado de la suite unitaria
+
+En el [run 47244800837](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47244800837), el paso Node terminó con **44/44 tests unitarios aprobados**. Luego el paso `node scripts/test-apd-commercial-browser.mjs` falló en su espera de 30 segundos con `Chrome timeout`; por lo tanto, ese check queda fallido por el harness/navegador y no por una aserción funcional demostrada. El test monta un panel sintético en localhost, sustituye la API y bloquea conexiones externas. El workflow define `ubuntu-latest`, sin servicios reales. El repositorio es público; la documentación actual de [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage) indica que los runners estándar hospedados son gratuitos en repositorios públicos.
+
+Se solicitaron dos veces, mediante la acción de reejecución fallida, los jobs de ese workflow. **Ambas solicitudes fueron rechazadas por auto-review** con riesgo de consumo/costo y la instrucción de no buscar una vía alternativa. No se reintentará ni se usará otro runner; se conserva el fallo observado y sus logs como evidencia.
+
+### Revisión de referencias a Insigne
+
+- El flujo nuevo usa una lista explícita `FREE`/`COMPLETO`/`TRIAL_14D` en `app_v2.js` y exige un catálogo comercial exacto en `plan_checkout_patch.js`.
+- El check de 44/44 incluye `test-apd-commercial-ui.mjs`: contempla catálogo legacy separado y deniega Insigne como identidad de suscripción para el checkout nuevo. La política en `scripts/apd-commercial-policy.mjs` exige validación heredada explícita antes de mantener contratos antiguos.
+- Permanecen referencias/copy condicionales de **compatibilidad legacy** en `app_v2.js`, `plan_checkout_patch.js` y `scripts/apd-commercial-policy.mjs`. No encontré evidencia textual de que entren en la rama nueva Free/Completo; tampoco existe en los checks revisados una prueba de navegador que renderice conjuntamente toda la rama de copy de `app_v2.js`. No modifiqué esos textos ni lógica.
+
+### Hueco horario adicional
+
+`scripts/test-apd-alert-schedule-consistency.mjs` existe en el head y contiene un caso de consistencia de campos horarios, además de otro para impedir que una carga faltante habilite el filtro. **Ese archivo no figura en el comando del workflow comparador verificado**; por eso no declaro aprobada esa suite. El run 47244801177 sí aprueba 170 casos generales del comparador y su Chromium sintético, que no sustituye ese test dirigido.
+
+### Decisiones, avance y pendientes
+
+- Decisión: usar únicamente evidencia CI existente; no reejecutar el job rechazado ni correr tests desde otro entorno.
+- Avance de esta ampliación: **100% de revisión de evidencia asignada**, criterio verificable: inspección de los logs de los cuatro workflows citados, del job Chrome fallido, de los workflows/runners correspondientes y de las condiciones de Insigne/horario en los archivos citados. **Ejecuciones nuevas por este agente: 0**. Esto no equivale a cobertura completa ni a certificación funcional real.
+- Pendientes: incorporar explícitamente `test-apd-alert-schedule-consistency.mjs` a un workflow offline cuando el cambio esté autorizado; cubrir en navegador la copia completa de canales/planes desde `app_v2.js`; resolver el timeout de Chrome en un turno autorizado por revisión automática; conservar QA real de sesión/canales como gate separado.
+- Reversión: esta actualización solo modifica el informe en la rama de laboratorio. Revertir su commit o restaurar la versión previa del mismo archivo; no requiere cambios sobre código ni sobre #361.
