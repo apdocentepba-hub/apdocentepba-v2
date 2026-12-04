@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash,webcrypto} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {buildApdTelegramSecureLinkCandidate} from './build-apd-telegram-secure-link-candidate.mjs';
@@ -135,6 +135,45 @@ test('Telegram status requires an active authenticated account and rejects anoth
   }));
   assert.equal(inactive.status,401);
   assert.equal(f.baseCalls.length,0);
+});
+
+test('WhatsApp status also requires an active session and same-account identity',async()=>{
+  const f=fixture();
+  const anonymous=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/whatsapp/status'));
+  assert.equal(anonymous.status,401);
+  assert.equal(f.baseCalls.length,0);
+  const mismatch=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/whatsapp/status?user_id=22222222-2222-4222-8222-222222222222',{headers:{Authorization:'Bearer fixture-session'}}));
+  assert.equal(mismatch.status,403);
+  assert.equal(f.baseCalls.length,0);
+  const own=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/whatsapp/status',{headers:{Authorization:'Bearer fixture-session'}}));
+  assert.equal(own.status,202);
+  assert.equal(f.baseCalls.length,1);
+});
+
+test('WhatsApp webhook verification requires an explicitly configured token',async()=>{
+  const f=fixture();
+  const url='https://api.fixture.invalid/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=apdocente_token&hub.challenge=challenge';
+  assert.equal((await f.candidate.fetch(new Request(url),{},{})).status,503);
+  assert.equal(f.baseCalls.length,0);
+  const valid=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=fixture-verify&hub.challenge=challenge'),{WHATSAPP_VERIFY_TOKEN:'fixture-verify'},{});
+  assert.equal(valid.status,200);
+  assert.equal(await valid.text(),'challenge');
+  assert.equal(f.baseCalls.length,0);
+});
+
+test('WhatsApp POST webhook verifies the Meta HMAC before delegation',async()=>{
+  const f=fixture();
+  const body=JSON.stringify({entry:[]}),secret='fixture-meta-secret';
+  const key=await webcrypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const digest=new Uint8Array(await webcrypto.subtle.sign('HMAC',key,new TextEncoder().encode(body)));
+  const signature='sha256='+Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('');
+  const makeRequest=(sig)=>new Request('https://api.fixture.invalid/api/whatsapp/webhook',{method:'POST',headers:{'X-Hub-Signature-256':sig,'Content-Type':'application/json'},body});
+  assert.equal((await f.candidate.fetch(makeRequest(signature),{},{})).status,503);
+  assert.equal((await f.candidate.fetch(makeRequest('sha256='+'0'.repeat(64)),{WHATSAPP_APP_SECRET:secret},{})).status,401);
+  assert.equal(f.baseCalls.length,0);
+  const accepted=await f.candidate.fetch(makeRequest(signature),{WHATSAPP_APP_SECRET:secret},{});
+  assert.equal(accepted.status,202);
+  assert.equal(f.baseCalls.length,1);
 });
 
 test('authenticated Telegram status delegates and suppresses legacy UUID links',async()=>{
