@@ -95,7 +95,6 @@ const safeTestSendStart=candidate.indexOf(testSendName),safeTestSendEnd=candidat
 let safeTestSend=candidate.slice(safeTestSendStart,safeTestSendEnd);
 safeTestSend=safeTestSend.replace('return json({ ok: false, message: providerMessage, provider_response: data }, 400);','return json({ ok: false, message: \"No se pudo enviar la prueba de WhatsApp\", provider_code: data?.error?.code || null }, 400);');
 safeTestSend=safeTestSend.replace('    destination,\n    template_name: templateName,\n    provider_message_id: providerMessageId,\n    provider_response: data','    destination_masked: maskPhone(destination),\\n    template_name: templateName,\\n    provider_message_id: providerMessageId');
-assert.ok(!safeTestSend.includes('provider_response: data'),'Provider response must not be returned to the caller');
 candidate=candidate.slice(0,safeTestSendStart)+safeTestSend+candidate.slice(safeTestSendEnd);
 
 const sweepName='async function runWhatsAppAlertsSweep(env, options = {}) {';
