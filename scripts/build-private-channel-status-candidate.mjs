@@ -176,6 +176,34 @@ let safeTestSend=candidate.slice(safeTestSendStart,safeTestSendEnd);
 safeTestSend=safeTestSend.replace('return json({ ok: false, message: providerMessage, provider_response: data }, 400);','return json({ ok: false, message: "No se pudo enviar la prueba de WhatsApp", provider_code: data?.error?.code || null }, 400);');
 safeTestSend=safeTestSend.replace('    destination,\n    template_name: templateName,\n    provider_message_id: providerMessageId,\n    provider_response: data','    destination_masked: maskPhone(destination),\n    template_name: templateName,\n    provider_message_id: providerMessageId');
 candidate=candidate.slice(0,safeTestSendStart)+safeTestSend+candidate.slice(safeTestSendEnd);
+const emailTestRoutes=[
+  ['/test-mail','return await handleTestMail(env);'],
+  ['/test-email-sweep','return await handleTestEmailSweep(env);'],
+  ['/test-digest','return await handleTestDigest(request, env);']
+];
+for(const [routePath,dispatch] of emailTestRoutes){
+  const routeAnchor='if (path === '+JSON.stringify(routePath)+' && request.method === "GET") {';
+  const start=candidate.indexOf(routeAnchor),end=candidate.indexOf('\n      }',start);
+  assert.ok(start>=0&&end>start,'Missing email test route '+routePath);
+  const route=candidate.slice(start,end);
+  const guard='        const auth = await requireAdmin(env, request);\n        if (!auth.ok) return auth.response;\n';
+  if(!route.includes('await requireAdmin(env, request)')){
+    assert.ok(route.includes(dispatch),'Missing dispatch for '+routePath);
+    candidate=candidate.slice(0,start)+route.replace(dispatch,guard+dispatch)+candidate.slice(end);
+  }
+}
+const duplicateDigestSweep=[
+  '      if (path === "/test-digest" && request.method === "GET") {',
+  '        const r = await sendPendingEmailDigests(env);',
+  '        return new Response(JSON.stringify(r, null, 2), {',
+  '          status: 200,',
+  '          headers: { "Content-Type": "application/json; charset=utf-8" }',
+  '        });',
+  '      }'
+].join('\n');
+if(candidate.includes(duplicateDigestSweep))candidate=candidate.replace(duplicateDigestSweep,'');
+else if(candidate.split('if (path === "/test-digest" && request.method === "GET") {').length!==2)
+  throw new Error('Unexpected duplicate test-digest route state');
 const sweepName='async function runWhatsAppAlertsSweep(env, options = {}) {';
 const start=candidate.indexOf(sweepName),end=candidate.indexOf('\n__name(',start);
 assert.ok(start>=0&&end>start,'Missing WhatsApp sweep');
@@ -217,4 +245,3 @@ const output='tmp/apd-private-channel-status-candidate/worker_hotfix.mjs';
 fs.mkdirSync(path.dirname(output),{recursive:true});
 fs.writeFileSync(output,candidate);
 console.log('Built isolated channel security candidate. No accounts, notifications, or production worker changed.');
-
