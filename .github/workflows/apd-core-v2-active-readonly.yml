@@ -10,20 +10,20 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
-    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.event_name == 'push' && github.ref == 'refs/heads/integration/apd-stabilization-offline-20261127' && github.event.before == '61369316bf53091797e5d668971492fdbda4edc1'
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.event_name == 'push' && github.ref == 'refs/heads/integration/apd-stabilization-offline-20261127' && github.event.before == '8912fe25a201c6e391814df21342e349e9c7b9a1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 0ba13610ce102fa410d9c8e5572590bf006cc7b0
+          ref: 84ab6a360eb600519000fa5aec007bd51a75a9b0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Check pinned offline composer
         run: |
-          test "$(git rev-parse HEAD)" = '0ba13610ce102fa410d9c8e5572590bf006cc7b0'
+          test "$(git rev-parse HEAD)" = '84ab6a360eb600519000fa5aec007bd51a75a9b0'
           node --test scripts/test-apd-core-v2-composition.mjs
       - name: Fetch and attest exact active source (GET only)
         env:
