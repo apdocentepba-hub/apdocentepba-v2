@@ -55,3 +55,64 @@ BEGIN
 END $test$;
 ROLLBACK;
 
+
+-- The disposable cluster must allow its bootstrap superuser to reconnect
+-- locally to this database. Create the extension before opening the sessions.
+CREATE EXTENSION dblink;
+SELECT dblink_connect('winner', format('dbname=%L port=%s', current_database(), current_setting('port')));
+SELECT dblink_connect('contender', format('dbname=%L port=%s', current_database(), current_setting('port')));
+SELECT dblink_exec('winner', 'SET ROLE service_role');
+SELECT dblink_exec('contender', 'SET ROLE service_role');
+SELECT dblink_exec('contender', 'SET statement_timeout = ''15s''');
+
+DO $test$
+DECLARE
+ issued jsonb;
+ first_result jsonb;
+ second_result jsonb;
+ winner_pid int;
+ contender_pid int;
+ deadline timestamptz;
+BEGIN
+ SELECT result INTO STRICT issued FROM dblink('winner',
+  $$SELECT public.apd_telegram_issue_link('11111111-1111-4111-8111-111111111111', repeat('b',64))$$
+ ) AS t(result jsonb);
+ IF issued->>'ok' IS DISTINCT FROM 'true' THEN
+  RAISE EXCEPTION 'Concurrent test setup could not issue a challenge';
+ END IF;
+
+ SELECT pid INTO STRICT winner_pid FROM dblink('winner','SELECT pg_backend_pid()') AS t(pid int);
+ SELECT pid INTO STRICT contender_pid FROM dblink('contender','SELECT pg_backend_pid()') AS t(pid int);
+ PERFORM dblink_exec('winner','BEGIN');
+ SELECT result INTO STRICT first_result FROM dblink('winner',
+  $$SELECT public.apd_telegram_consume_link(repeat('b',64),'456')$$
+ ) AS t(result jsonb);
+ IF first_result->>'ok' IS DISTINCT FROM 'true' THEN
+  RAISE EXCEPTION 'First connection could not consume the challenge';
+ END IF;
+ IF dblink_send_query('contender',
+  $$SELECT public.apd_telegram_consume_link(repeat('b',64),'456')$$
+ ) <> 1 THEN
+  RAISE EXCEPTION 'Could not start concurrent consume';
+ END IF;
+
+ deadline := clock_timestamp() + interval '5 seconds';
+ WHILE NOT winner_pid = ANY(pg_blocking_pids(contender_pid)) LOOP
+  IF clock_timestamp() >= deadline THEN
+   RAISE EXCEPTION 'Second connection did not wait on the first transaction';
+  END IF;
+  PERFORM pg_sleep(0.02);
+ END LOOP;
+
+ PERFORM dblink_exec('winner','COMMIT');
+ SELECT result INTO STRICT second_result FROM dblink_get_result('contender') AS t(result jsonb);
+ IF second_result->>'ok' IS DISTINCT FROM 'false' THEN
+  RAISE EXCEPTION 'Concurrent connection consumed the same challenge';
+ END IF;
+EXCEPTION WHEN OTHERS THEN
+ PERFORM dblink_disconnect('winner');
+ PERFORM dblink_disconnect('contender');
+ RAISE;
+END $test$;
+SELECT dblink_disconnect('winner');
+SELECT dblink_disconnect('contender');
