@@ -23,8 +23,8 @@ test('channel presentation does not grant access based on legacy plan text in th
 });
 
 test('updated dashboard assets use fresh cache markers', () => {
-  assert.match(index, /safe_dashboard_ui_patch\\.js\\?v=7/);
-  assert.match(index, /telegram_feature_patch\\.js\\?v=20261204-secure-link2/);
-  assert.match(index, /telegram_live_refresh_patch\\.js\\?v=20261204-secure-link2/);
-  assert.match(index, /apd_comparador_panel\\.mjs\\?v=20261204-schedule-preferences/);
+  assert.match(index, /safe_dashboard_ui_patch\.js\?v=7/);
+  assert.match(index, /telegram_feature_patch\.js\?v=20261204-secure-link2/);
+  assert.match(index, /telegram_live_refresh_patch\.js\?v=20261204-secure-link2/);
+  assert.match(index, /apd_comparador_panel\.mjs\?v=20261204-schedule-preferences/);
 });
