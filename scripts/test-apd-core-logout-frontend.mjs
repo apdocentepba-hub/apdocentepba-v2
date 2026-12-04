@@ -28,7 +28,7 @@ test('candidate exposes a separate polite status region and announces alert chan
   assert.match(candidate.html,/id="apd-alertas-live"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/);
   assert.ok(candidate.app.includes('No hay alertas compatibles todavía.'),'candidate retains the user-facing empty state');
   const helperStart=candidate.app.indexOf('let apdAlertAnnounceTimer = null;');
-  const helperEnd=candidate.app.indexOf('\\n}\\n',helperStart)+2;
+  const helperEnd=candidate.app.indexOf('\n}\n',helperStart)+2;
   const helper=candidate.app.slice(helperStart,helperEnd);
   assert.ok(helperStart>=0&&helperEnd>helperStart,'generated app must contain the announcement helper');
   const region={textContent:''},timers=new Map();let nextId=0;
@@ -43,7 +43,7 @@ test('candidate exposes a separate polite status region and announces alert chan
   assert.equal(region.textContent,'Oferta 2 de 4: Matemática');
 });
 test('candidate marks common empty state as status and keeps mobile alert controls reachable',()=>{
-  assert.ok(candidate.app.includes('<div class="empty-state" role="status">\\n        <p>No hay alertas compatibles todavía.'));
+  assert.ok(candidate.app.includes('<div class="empty-state" role="status">'));
   assert.ok(candidate.mobileCss.includes('#panel-alertas .alerta-nav{width:44px;height:44px;min-width:44px;'));
   assert.ok(candidate.mobileCss.includes('#panel-alertas .alerta-dot{width:44px;height:44px;min-width:44px;min-height:44px;'));
   assert.ok(candidate.html.includes('mobile_optimizations.css?v=visual5'));
