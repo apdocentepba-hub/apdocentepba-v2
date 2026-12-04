@@ -1,3 +1,16 @@
+# Cierre actualizado — estado final de la revisión QA
+
+- Rama QA: `lab/alertasapd-functional-regressions-20261204`.
+- HEAD previo a este cierre: `2973ca344a024230d0e1a66648f20944f3e0f4e2`. Este bloque supersede cualquier estado anterior de este informe que diga que los harness de horario, logout o sesión siguen bloqueados.
+- Stage logout/auth: confirmado con source integrado `6152e6ef386a6dc75d6a0c2dfb77d1f38e6cef52`. Acepta el par baseline exacto (source `96709cf45712fa5378e3040c3a490df74ccc9d74`, index `adc7b86bb9fd06f75a2befb5d75af64199a06393`, cache v3) y el par integrado (source indicado, index `0fa8ccd7ad349ec4c9cde1a733cdc874b6ab5946` o `7a59f80aa2f8ea6f125b7decab2e187f9780a2d5`, cache v4). La pareja integrada fue probada en modo de verificación, sin reescritura de archivos de aplicación.
+- Pines QA corregidos: auth/logout valida la pareja integrada exacta y sus dos blobs de index aceptados; sesión deriva el cache-bust desde HTML; horario fija el comparador actualizado `fcba0f4146dfc0f622593e5e0c86151a3efdbc89` (reemplaza pin antiguo `b884bb087501579cfce2976513ece166c45d7ff1`; los dos cambios en el panel fueron texto de plan).
+- Suites locales exactas terminadas, todas con fuentes de blobs del agregado `lab/alertasapd-v2-integration-20261204` HEAD `1c68c1a1f4a597b1d5ea192f398ed6db24967b21`: Telegram adapter/helper 23/23; Telegram UI 6/6; canales privados 18/18; email+timezone 7/7; filtro horario 8/8; logout 8/8; contrato auth-session PASS. Comandos relevantes: `rtk node --test scripts/test-apd-telegram-secure-link-integration.mjs scripts/test-apd-telegram-link-candidate.mjs`; `rtk node --test scripts/test-apd-telegram-link-ui-contract.mjs`; `rtk node scripts/build-private-channel-status-candidate.mjs`; `rtk node --test scripts/test-private-channel-status-candidate.mjs`; `rtk node --test scripts/test-apd-email-cron-timezone.mjs scripts/test-apd-email-entitlement-matrix.mjs`; `rtk node --test scripts/test-apd-alert-schedule-consistency.mjs`; `rtk node --test scripts/test-apd-core-logout-frontend.mjs`; `rtk node scripts/test-auth-session-regression.mjs`. Todas fueron locales/sintéticas, sin red, Actions, provider, DB o producción. No hay jobs en ejecución.
+- No ejecutados/pendientes: workflow hospedado/Actions (no rerun), navegador real, comprobación de Worker activo, policy de email FREE/TRIAL_14D, gate FREE del sweep WhatsApp, composición íntegra Core V2 + commercial access + trial, y dispatcher API de horario en Worker. El comparador local de horario no prueba elegibilidad legal ni reglas oficiales del módulo T.
+- Gaps confirmados: cobertura del sweep WhatsApp no demuestra que el helper de entitlement de canal se componga con la selección del sweep; la suite de email caracteriza el candidato raw y no determina política comercial; Worker raw no contiene el dispatcher de `/api/account/schedule`. La UI Telegram sí quedó alineada con `link_endpoint` en el agregado posterior y su contrato sintético pasó.
+- No se hicieron cambios de runtime. Los cambios de código están limitados a QA/stages; el resto es documentación. Reversión: revertir el commit de este cierre y, para retirar los pines/correcciones QA, los commits QA ya listados en el cuerpo del informe.
+
+---
+
 # Revisión funcional y regresiones AlertasAPD
 
 - Fecha: 2026-12-04 (America/Argentina/Buenos_Aires).
