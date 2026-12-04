@@ -81,6 +81,16 @@ for(const kind of ['telegram','whatsapp']){
  });
 }
 
+const pdAuth=handler(candidate,'pdGetAuthedUserId');
+const pdAuthRun=vm.runInNewContext(pdAuth+'\npdGetAuthedUserId',{getSessionUserByBearer:async(_env,request)=>request.headers.get('Authorization')==='Bearer valid-token'?{id:'self'}:null});
+test('profile/listado APIs require a validated session and reject client-supplied identity',async()=>{
+ assert.equal(await pdAuthRun(new Request('https://example.invalid',{headers:{Authorization:'Bearer valid-token'}}),{}, {user_id:'self'}), 'self');
+ assert.equal(await pdAuthRun(new Request('https://example.invalid'),{}, {user_id:'other'}), '');
+ await assert.rejects(()=>pdAuthRun(new Request('https://example.invalid',{headers:{Authorization:'Bearer valid-token'}}),{}, {user_id:'other'}),/no coincide/);
+ assert.equal((candidate.match(/await pdGetAuthedUserId\\(/g)||[]).length,9);
+ assert.doesNotMatch(candidate,/const userId = pdGetAuthedUserId\\(/);
+});
+
 function testSendHarness(role){
  const calls={user:0,sends:0,logs:0};
  const scope={
