@@ -4,9 +4,9 @@ import {createHash} from 'node:crypto';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
 import {routeDispatchInventory} from './apd-worker-active-preflight.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
-const pin='5db129070e09ddddb3c19f61715a5a3d9985f65e7d01c0126534851ccf897f6a';
+const pins=new Set(['5db129070e09ddddb3c19f61715a5a3d9985f65e7d01c0126534851ccf897f6a','2dad3ab2d9ddbc501b1f5a8d5ac6661cd2b64f6648ee190c6caae85e1b4a80ae']);
 export function stageEmailRefreshGuard(source){
- assert.ok(sha(source)===pin,'Unreviewed candidate');
+ const inputSha256=sha(source);assert.ok(pins.has(inputSha256),'Unreviewed candidate');
  const start=source.indexOf('async function runEmailAlertsSweep('),end=source.indexOf('\n__name(runEmailAlertsSweep,',start);
  assert.ok(start>=0&&end>start);
  const old=source.slice(start,end);
@@ -18,5 +18,5 @@ export function stageEmailRefreshGuard(source){
  assert.ok(candidate.replace(next,()=>old)===source,'Unrelated bytes changed');
  assert.ok(JSON.stringify([...routeDispatchInventory(candidate)])===JSON.stringify([...routeDispatchInventory(source)]),'Route inventory drift');
  verifyTrialCandidateSyntax(candidate);
- return {candidate,inputSha256:pin,candidateSha256:sha(candidate),approvedForDeploy:false,sourceExported:false};
+ return {candidate,inputSha256,candidateSha256:sha(candidate),approvedForDeploy:false,sourceExported:false};
 }

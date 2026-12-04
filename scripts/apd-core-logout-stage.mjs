@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
 import {routeDispatchInventory} from './apd-worker-active-preflight.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
-const approvedInputs=new Set(['9b2031d7af4d42adf6f32a503cc322ffe88dc48bda26b9fed97835feccff9629','e38fa8cac2141f385b89989aefdf31b1b2d6237c1b971937d17d665cda7da250']);
+const approvedInputs=new Set(['a12287de481165601139a2a417249060a9dc1379a0b90c8b2e656182a0116273','9b2031d7af4d42adf6f32a503cc322ffe88dc48bda26b9fed97835feccff9629','e38fa8cac2141f385b89989aefdf31b1b2d6237c1b971937d17d665cda7da250']);
 export function stageCoreLogout(source){
  const inputSha256=sha(source);
  assert.ok(approvedInputs.has(inputSha256),'Unknown redacted candidate');

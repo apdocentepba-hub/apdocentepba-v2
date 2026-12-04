@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
 import {routeDispatchInventory} from './apd-worker-active-preflight.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
-const approved=new Set(['53207124e186821f42748701ab6fc6341d87a36c13ea5b1196ac5f9f5ebf7667','086fe9e51fe94c4105eec49b5ec0616aa98d252e7c36f7899c20110d5849bb2e']);
+const approved=new Set(['62023a8e2e655cff317d7b515ca2451fc04b53c24de50f42b2e29ba43ecefcfe','53207124e186821f42748701ab6fc6341d87a36c13ea5b1196ac5f9f5ebf7667','086fe9e51fe94c4105eec49b5ec0616aa98d252e7c36f7899c20110d5849bb2e']);
 export function stageRegistrationResponse(source){
  const inputSha256=sha(source);
  assert.ok(approved.has(inputSha256),'Unknown input fingerprint');
