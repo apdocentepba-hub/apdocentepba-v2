@@ -94,7 +94,7 @@ function testSendHarness(role){
   supabaseInsert:async()=>{calls.logs++;return true;},
   maskPhone:()=>'+54*****5555',
  };
- const run=vm.runInNewContext(handler(candidate,'handleWhatsAppTestSend')+'\\nhandleWhatsAppTestSend',scope);
+ const run=vm.runInNewContext(handler(candidate,'handleWhatsAppTestSend')+'\nhandleWhatsAppTestSend',scope);
  return {calls,run:()=>run(new Request('https://example.invalid/api/whatsapp/test-send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:'target',phone:'+541155555555'})}),{WHATSAPP_PHONE_NUMBER_ID:'id',WHATSAPP_ACCESS_TOKEN:'token',WHATSAPP_TEMPLATE_ALERTA:'alerta'})};
 }
 test('WhatsApp test-send requires a session and admin privileges before provider access',async()=>{
