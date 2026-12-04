@@ -1,4 +1,3 @@
-import telegramBaseWorker from '../worker_telegram_hotfix.js';
 import {buildApdTelegramSecureLinkCandidate} from './build-apd-telegram-secure-link-candidate.mjs';
 
 export const TELEGRAM_SECURE_LINK_WORKER_CANDIDATE_ONLY=true;
@@ -86,13 +85,25 @@ async function callAllowedTelegramRpc(fetchImpl,env,name,args) {
   return result;
 }
 
-function makeTelegramStatusReader(baseWorker) {
+function statusJson(status,error) {
+  return new Response(JSON.stringify({ok:false,error}),{
+    status,
+    headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store'}
+  });
+}
+
+function sameUserId(a,b) {
+  return uuidPattern.test(String(a||''))&&uuidPattern.test(String(b||''))&&
+    String(a).toLowerCase()===String(b).toLowerCase();
+}
+
+function makeTelegramStatusReader(baseFetch) {
   return async(request,env,ctx)=>{
     const headers=new Headers();
     const authorization=request.headers.get('Authorization');
     if(authorization)headers.set('Authorization',authorization);
     const statusRequest=new Request(new URL('/api/telegram/status',request.url),{method:'GET',headers});
-    const response=await baseWorker.fetch(statusRequest,env,ctx);
+    const response=await baseFetch(statusRequest,env,ctx);
     const body=await response.clone().json().catch(()=>null);
     return {status:response.status,body};
   };
@@ -104,21 +115,41 @@ function makeTelegramStatusReader(baseWorker) {
  * UUID start to the candidate base Worker after atomic token consumption.
  */
 export function createApdTelegramSecureLinkWorkerCandidate({
-  baseWorker=telegramBaseWorker,
+  baseWorker,
   fetchImpl=globalThis.fetch
 }={}) {
-  if(!baseWorker||typeof baseWorker.fetch!=='function'||typeof fetchImpl!=='function') {
-    throw new TypeError('Telegram candidate wrapper requires baseWorker.fetch and fetch');
+  if(!baseWorker||typeof baseWorker.fetch!=='function'||
+     baseWorker.privateChannelsHardened!==true||typeof fetchImpl!=='function') {
+    throw new TypeError('Telegram candidate wrapper requires an explicitly injected hardened baseWorker and fetch');
   }
-  const baseFetch=baseWorker.fetch.bind(baseWorker);
+
+  const rawBaseFetch=baseWorker.fetch.bind(baseWorker);
+  const baseFetch=async(request,env,ctx)=>{
+    const url=new URL(request.url);
+    if(url.pathname==='/api/telegram/status'&&request.method==='GET') {
+      let user;
+      try { user=await authenticateActiveSession(request,env,fetchImpl); }
+      catch { return statusJson(503,'status_unavailable'); }
+      if(!user)return statusJson(401,'unauthorized');
+      const requestedUserId=url.searchParams.get('user_id');
+      if(requestedUserId&&!sameUserId(requestedUserId,user.id))return statusJson(403,'forbidden');
+      let response;
+      try { response=await rawBaseFetch(request,env,ctx); }
+      catch { return statusJson(503,'status_unavailable'); }
+      const body=await response.clone().json().catch(()=>null);
+      const responseUserId=body?.user_id||body?.state?.user_id;
+      if(responseUserId&&!sameUserId(responseUserId,user.id))return statusJson(403,'forbidden');
+      return response;
+    }
+    return await rawBaseFetch(request,env,ctx);
+  };
+
   return buildApdTelegramSecureLinkCandidate({
     baseFetch,
     authenticate:(request,env)=>authenticateActiveSession(request,env,fetchImpl),
     rpc:(name,args,env)=>callAllowedTelegramRpc(fetchImpl,env,name,args),
-    getTelegramStatus:(request,env,ctx)=>makeTelegramStatusReader(baseWorker)(request,env,ctx),
+    getTelegramStatus:(request,env,ctx)=>makeTelegramStatusReader(baseFetch)(request,env,ctx),
     botUsername:env=>env?.TELEGRAM_BOT_USERNAME,
     getWebhookSecret:env=>env?.TELEGRAM_WEBHOOK_SECRET
   });
 }
-
-export default createApdTelegramSecureLinkWorkerCandidate();
