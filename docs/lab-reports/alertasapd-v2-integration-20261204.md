@@ -29,7 +29,7 @@ Rama agregadora descartable basada en `integration/apd-stabilization-offline-202
 - Montar el wrapper de mensajería en runtime/UI de staging y verificar RPC, atomicidad, RLS y permisos `service_role` en PostgreSQL 17. Las pruebas locales cubren la política del adapter sobre Worker candidato, pero no servicios reales ni configuración Meta. WhatsApp aún necesita pruebas de recepción/envío/permisos con configuración de ensayo.
 - Confirmar con producto la política de email para FREE.
 - Validar registro/login/logout y frontend móvil en staging real; los resultados sintéticos no lo sustituyen.
-- Custodia externa del backup reciente: el artefacto de 603,177,273 bytes supera el límite del conector de 512 MiB. El respaldo anterior en Drive quedó intacto.
+- Respaldo y recuperación: Actions run [47069651351](https://github.com/apdocentepba-hub/apdocentepba-v2/actions/runs/47069651351), job `production-backup`, terminó `success`. Los pasos `Export, encrypt, decrypt and prove a local PostgreSQL restore` y `Upload ONLY the verified AES256-encrypted backup (30-day retention)` figuran `success`. Artefacto `APDocentePBA-encrypted-restorable-backup`, 603,177,273 bytes, SHA-256 `a0ea7337b979dcdc6a5f2d63ff84d2ac98075f5d6486fedb9005115b09dfbe67`, vence 2027-01-02. Esto comprueba restauración local del dump cifrado y su almacenamiento temporal en GitHub; el backup cubre `public`, no Auth/Storage/Workers/KV/secrets. No se verificó restauración en un destino externo duradero. El conector no puede descargarlo (límite 512 MiB); el respaldo narrativo previo en Drive sigue intacto.
 - No desplegar ni declarar V2 estable hasta cerrar esos gates.
 
 ## Archivos y reversión
