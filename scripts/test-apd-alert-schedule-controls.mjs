@@ -19,6 +19,7 @@ const plan={ok:true,access_active:true,plan:{code:'COMPLETO'},subscription:{
 class Element {
  constructor(tag='div',classes='',text=''){this.tagName=tag.toUpperCase();this.className=classes;this.textContent=text;this.children=[];this.attributes={};this.listeners={};this.hidden=false;this.disabled=false;this.classList={toggle:(name,on)=>{this[name]=on;}};}
  append(...items){for(const item of items)this.appendChild(item);}
+ replaceChildren(...items){this.children=[];this.append(...items);}
  appendChild(item){this.children.push(item);item.parentElement=this;return item;}
  addEventListener(name,handler){this.listeners[name]=handler;}
  setAttribute(name,value){this.attributes[name]=String(value);}
