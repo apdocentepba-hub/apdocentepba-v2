@@ -148,7 +148,7 @@
   const heading=document.createElement('h3');
   heading.textContent='Domicilio de referencia';
   const hint=document.createElement('p');
-  hint.textContent='Opcional. Se guarda en tu cuenta para reutilizarlo en el comparador Insigne. '+
+  hint.textContent='Opcional. Se guarda en tu cuenta para reutilizarlo en el comparador de ofertas. '+
    'La ubicación es aproximada: se confirma por separado en el mapa. '+
    'Tus escuelas y horarios siguen guardándose solo en la pestaña.';
   hint.style.fontSize='13px';
