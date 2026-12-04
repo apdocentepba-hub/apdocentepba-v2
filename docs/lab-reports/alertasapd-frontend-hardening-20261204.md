@@ -131,7 +131,7 @@ La etiqueta heredada usa “Completo (acceso heredado)” sin presentar como nue
 ### Decisiones, verificación y resultados
 
 - El camino nuevo se activa sólo ante el valor exacto que anuncia el endpoint; los statuses del Worker que no lo anuncian siguen utilizando el comportamiento ya existente.
-- Readback GitHub de los cinco assets/harness; `new Function` parseó ambos patches. En V8 ejecuté 10 grupos de comprobaciones offline sobre la acción, fallback, respuesta válida, rechazo de host/bot/protocolo/query/token, endpoint propagado, refresh fail-closed y cache bust: **10/10 PASS**.
+- Readback GitHub de los cuatro archivos de esta tanda; `new Function` parseó ambos patches. En V8 ejecuté 10 grupos de comprobaciones offline sobre la acción, fallback, respuesta válida, rechazo de host/bot/protocolo/query/token, endpoint propagado, refresh fail-closed y cache bust: **10/10 PASS**.
 - No corrí `node --test`: el entorno de trabajo no contiene un checkout/runner del repositorio; el harness queda listo para ejecutarse en un checkout autorizado con `node --test scripts/test-apd-telegram-link-ui-contract.mjs`. No se usó browser, Worker activo, proveedor, Actions ni red externa.
 - No se demostró si el Worker activo anuncia ya `link_endpoint` ni se invocó el endpoint. Si no lo anuncia, permanece el fallback anterior.
 
