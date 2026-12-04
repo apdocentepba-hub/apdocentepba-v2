@@ -1454,7 +1454,7 @@ function renderAlertaActual() {
       return;
     }
     box.innerHTML = `
-      <div class="empty-state">
+      <div class="empty-state" role="status">
         <p>No hay alertas compatibles todavía.</p>
         <p class="empty-hint">Podés dejar distritos o cargos vacíos para no filtrar por esos campos.</p>
       </div>
