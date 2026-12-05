@@ -4,6 +4,17 @@
   if (window.__apdTelegramLiveRefreshLoaded) return;
   window.__apdTelegramLiveRefreshLoaded = true;
 
+  // Account identifier and authenticated bearer are distinct.
+  function channelScope() {
+    const owner = String(typeof window.obtenerToken === 'function' ? window.obtenerToken() || '' : '').trim();
+    const bearer = String(typeof window.obtenerAuthBearer === 'function' ? window.obtenerAuthBearer() || '' : '').trim();
+    return owner && bearer ? { owner, bearer } : null;
+  }
+  function channelScopeCurrent(scope) {
+    const current = channelScope();
+    return !!scope && !!current && scope.owner === current.owner && scope.bearer === current.bearer;
+  }
+
   function byId(id) { return document.getElementById(id); }
   function esc(v) { return String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }
   function planCode(raw) { return String(raw || '').trim().toUpperCase(); }
@@ -98,15 +109,12 @@
 
   function telegramConnectionActionHtml(status, label, connected) {
     if (typeof window.APD_telegramConnectionActionHtml === 'function') return window.APD_telegramConnectionActionHtml(status, label, connected);
-    if (status?.link_endpoint === '/api/telegram/link') return '';
-    const botLink = String(status?.bot_link || '').trim();
-    return botLink ? `<a class="btn ${connected ? 'btn-outline' : 'btn-primary'}" href="${esc(botLink)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>` : '';
+    return ''; // No legacy fallback if shared secure renderer is unavailable.
   }
   function telegramConnectionHint(status) {
     if (typeof window.APD_telegramConnectionHint === 'function') return window.APD_telegramConnectionHint(status);
     if (status?.link_endpoint === '/api/telegram/link') return 'No pudimos verificar el vínculo seguro de Telegram. Actualizá el panel.';
-    const botUser = String(status?.bot_username || '').replace(/^@+/, '').trim();
-    return botUser ? `Abrí el bot @${botUser}, tocá Iniciar y después ya vas a poder recibir alertas en Telegram.` : 'Telegram está disponible. Abrí el bot y tocá Iniciar para vincular el chat.';
+    return 'No pudimos confirmar la vinculación segura de Telegram. Actualizá el panel.';
   }
   function renderTelegramCard(status, requested) {
     const pill = byId('telegram-pref-pill');
@@ -139,7 +147,7 @@
 
     if (connected) {
       setPill(pill, isRequested ? 'Conectado y activo' : 'Conectado', isRequested ? '#ecfdf3' : '#eef4ff', isRequested ? '#166534' : '#0f3460', isRequested ? '#bbf7d0' : '#d6e4ff');
-      note.textContent = isRequested ? 'Telegram quedó listo para enviar alertas automáticas al chat vinculado.' : 'Telegram ya está vinculado, pero el canal está apagado en tus preferencias.';
+      note.textContent = isRequested ? 'Telegram está vinculado para consultas manuales. Escribí ALERTAS en el bot.' : 'Telegram está vinculado. Podés consultar escribiendo ALERTAS en el bot.';
       actions.innerHTML = telegramConnectionActionHtml(status, 'Abrir bot', true);
       mini.textContent = [planName ? `Plan: ${planName}` : '', masked ? `Chat: ${masked}` : '', user ? `Usuario: @${user}` : ''].filter(Boolean).join(' · ');
       setSummaryLine('Telegram', isRequested ? 'Conectado y activo' : 'Conectado');
@@ -203,25 +211,27 @@
     cleanInicioChannels();
   }
 
+  let refreshGeneration = 0;
   async function refreshChannelStatusFromWorker() {
+    const generation = ++refreshGeneration;
     try {
       if (typeof window.workerFetchJson !== 'function' || typeof window.obtenerToken !== 'function') {
         cleanInicioChannels();
         return;
       }
 
-      const userId = String(window.obtenerToken() || '').trim();
-      if (!userId) {
+      const scope = channelScope();
+      if (!scope) {
         cleanInicioChannels();
         return;
       }
 
       const [tg, wa] = await Promise.all([
-        window.workerFetchJson(`/api/telegram/status?user_id=${encodeURIComponent(userId)}`).catch(() => null),
-        window.workerFetchJson(`/api/whatsapp/status?user_id=${encodeURIComponent(userId)}`).catch(() => null)
+        window.workerFetchJson('/api/telegram/status',{headers:{Authorization:'Bearer '+scope.bearer},credentials:'omit',redirect:'error',cache:'no-store'}).catch(() => null),
+        window.workerFetchJson('/api/whatsapp/status',{headers:{Authorization:'Bearer '+scope.bearer},credentials:'omit',redirect:'error',cache:'no-store'}).catch(() => null)
       ]);
 
-      if (String(window.obtenerToken() || '').trim() !== userId) return;
+      if (generation !== refreshGeneration || !channelScopeCurrent(scope)) return;
       const tgCheck = byId('pref-alertas-telegram');
       const waCheck = byId('pref-alertas-whatsapp');
 

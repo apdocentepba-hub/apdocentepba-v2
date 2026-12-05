@@ -61,6 +61,17 @@
     return `<a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label || 'Abrir WhatsApp')}</a>`;
   }
 
+  // Account identifier and authenticated bearer are distinct.
+  function channelScope() {
+    const owner = String(typeof window.obtenerToken === 'function' ? window.obtenerToken() || '' : '').trim();
+    const bearer = String(typeof window.obtenerAuthBearer === 'function' ? window.obtenerAuthBearer() || '' : '').trim();
+    return owner && bearer ? { owner, bearer } : null;
+  }
+  function channelScopeCurrent(scope) {
+    const current = channelScope();
+    return !!scope && !!current && scope.owner === current.owner && scope.bearer === current.bearer;
+  }
+
   const TELEGRAM_LINK_ENDPOINT = '/api/telegram/link';
   const TELEGRAM_START_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -79,8 +90,7 @@
       }
       return `<button type="button" class="btn btn-primary" data-telegram-link-action="1" data-telegram-bot="${esc(botUser)}">${esc(label || 'Conectar Telegram')}</button>`;
     }
-    const botLink = String(status?.bot_link || '').trim();
-    return botLink ? `<a class="btn ${connected ? 'btn-outline' : 'btn-primary'}" href="${esc(botLink)}" target="_blank" rel="noopener noreferrer">${esc(label || (connected ? 'Abrir bot' : 'Conectar Telegram'))}</a>` : '';
+    return ''; // Never render legacy account-ID start links.
   }
 
   function telegramConnectionHint(status) {
@@ -88,8 +98,7 @@
       const botUser = normalizedTelegramBotUsername(status?.bot_username);
       return botUser ? `Al conectar, generamos un enlace temporal al bot @${botUser}. Abrilo y tocá Iniciar dentro de 5 minutos.` : 'No pudimos verificar el nombre del bot anunciado. Actualizá el estado antes de vincular Telegram.';
     }
-    const botUser = normalizedTelegramBotUsername(status?.bot_username);
-    return botUser ? `Abrí el bot @${botUser}, tocá Iniciar y después ya vas a poder recibir alertas en Telegram.` : 'Telegram está disponible. Abrí el bot y tocá Iniciar para vincular el chat.';
+    return 'La vinculación segura todavía no está confirmada. Actualizá el panel antes de conectar Telegram.';
   }
 
   function validateTelegramLinkResponse(data, expectedBot) {
@@ -115,8 +124,7 @@
       event.preventDefault();
       if (button.disabled || telegramLinkInFlight) return;
       const botUser = normalizedTelegramBotUsername(button.dataset.telegramBot);
-      const getSession = () => String(typeof window.obtenerToken === 'function' ? window.obtenerToken() || '' : '').trim();
-      const session = getSession();
+      const session = channelScope();
       if (!botUser || !session || typeof window.workerFetchJson !== 'function') {
         const note = byId('telegram-pref-note');
         if (note) note.textContent = 'Tu sesión o el bot no pudieron verificarse. Actualizá el panel e intentá nuevamente.';
@@ -127,13 +135,15 @@
       button.disabled = true;
       button.textContent = 'Generando enlace...';
       try {
-        const result = await window.workerFetchJson(TELEGRAM_LINK_ENDPOINT, { method: 'POST', body: JSON.stringify({}), credentials: 'omit', redirect: 'error', cache: 'no-store' });
-        if (getSession() !== session) throw new Error('La sesión cambió');
+        const result = await window.workerFetchJson(TELEGRAM_LINK_ENDPOINT, { method: 'POST', headers: { Authorization: 'Bearer ' + session.bearer }, body: JSON.stringify({}), credentials: 'omit', redirect: 'error', cache: 'no-store' });
+        if (!channelScopeCurrent(session)) throw new Error('La sesión cambió');
         const href = validateTelegramLinkResponse(result, botUser);
         window.location.assign(href);
       } catch {
-        const note = byId('telegram-pref-note');
-        if (note) note.textContent = 'No pudimos generar un enlace temporal verificado. Actualizá el estado e intentá nuevamente.';
+        if (channelScopeCurrent(session)) {
+          const note = byId('telegram-pref-note');
+          if (note) note.textContent = 'No pudimos generar un enlace temporal verificado. Actualizá el estado e intentá nuevamente.';
+        }
       } finally {
         telegramLinkInFlight = false;
         button.disabled = false;
@@ -162,22 +172,20 @@
     window.workerFetchJson.__apdChannelsPatched = true;
   }
 
-  async function fetchTelegramStatus(userId) {
-    if (!userId || typeof window.workerFetchJson !== 'function') return null;
+  async function fetchTelegramStatus(scope) {
+    if (!channelScopeCurrent(scope) || typeof window.workerFetchJson !== 'function') return null;
     try {
-      return await window.workerFetchJson(`/api/telegram/status?user_id=${encodeURIComponent(userId)}`);
-    } catch {
-      return null;
-    }
+      const data = await window.workerFetchJson('/api/telegram/status', {headers:{Authorization:'Bearer '+scope.bearer},credentials:'omit',redirect:'error',cache:'no-store'});
+      return channelScopeCurrent(scope) ? data : null;
+    } catch { return null; }
   }
 
-  async function fetchWhatsAppStatus(userId) {
-    if (!userId || typeof window.workerFetchJson !== 'function') return null;
+  async function fetchWhatsAppStatus(scope) {
+    if (!channelScopeCurrent(scope) || typeof window.workerFetchJson !== 'function') return null;
     try {
-      return await window.workerFetchJson(`/api/whatsapp/status?user_id=${encodeURIComponent(userId)}`);
-    } catch {
-      return null;
-    }
+      const data = await window.workerFetchJson('/api/whatsapp/status', {headers:{Authorization:'Bearer '+scope.bearer},credentials:'omit',redirect:'error',cache:'no-store'});
+      return channelScopeCurrent(scope) ? data : null;
+    } catch { return null; }
   }
 
   function requestedFlag(status, fallback) {
@@ -327,8 +335,8 @@
         isRequested ? '#bbf7d0' : '#d6e4ff'
       );
       note.textContent = isRequested
-        ? 'Telegram quedó listo para enviar alertas automáticas al chat vinculado.'
-        : 'Telegram ya está vinculado, pero el canal está apagado en tus preferencias.';
+        ? 'Telegram está vinculado para consultas manuales. Escribí ALERTAS en el bot.'
+        : 'Telegram está vinculado. Podés consultar escribiendo ALERTAS en el bot.';
       actions.innerHTML = telegramConnectionActionHtml(status, 'Abrir bot', true);
       mini.textContent = [planName ? `Plan: ${planName}` : '', masked ? `Chat: ${masked}` : '', user ? `Usuario: @${user}` : '']
         .filter(Boolean)
@@ -451,11 +459,15 @@
     if (typeof window.obtenerPreferenciasPorUserId === 'function' && !window.obtenerPreferenciasPorUserId.__channelsPatched) {
       const orig = window.obtenerPreferenciasPorUserId;
       window.obtenerPreferenciasPorUserId = async function (userId) {
+        const scope = channelScope();
+        if (!scope || scope.owner !== String(userId || '').trim()) throw new Error('Sesión de canales no verificada');
         const pref = await orig.apply(this, arguments) || {};
+        if (!channelScopeCurrent(scope)) throw new Error('La sesión cambió');
         const [tg, wa] = await Promise.all([
-          fetchTelegramStatus(userId),
-          fetchWhatsAppStatus(userId)
+          fetchTelegramStatus(scope),
+          fetchWhatsAppStatus(scope)
         ]);
+        if (!channelScopeCurrent(scope)) throw new Error('La sesión cambió');
 
         if (typeof pref.alertas_telegram !== 'boolean') {
           pref.alertas_telegram = requestedFlag(tg, false);
@@ -469,7 +481,7 @@
           pref.telegram_allowed_by_plan = safeAllowed(tg, 'telegram');
           pref.telegram_plan_name = tg.plan_name || tg.plan_code || '';
           pref.telegram_plan_code = tg.plan_code || '';
-          pref.telegram_bot_link = tg.bot_link || '';
+          pref.telegram_bot_link = ''; // Never store a legacy start link.
           pref.telegram_link_endpoint = tg.link_endpoint || '';
           pref.telegram_bot_username = tg.bot_username || '';
           pref.telegram_chat_id_masked = tg.chat_id_masked || '';

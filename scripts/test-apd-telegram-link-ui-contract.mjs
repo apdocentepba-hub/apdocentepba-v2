@@ -38,14 +38,14 @@ test('temporary link must match HTTPS t.me, announced bot, one token and 300 sec
   assert.throws(()=>validate({...good,expires_in:301},'fixture_bot'));
 });
 
-test('legacy status without link_endpoint keeps existing bot_link behavior',()=>{
+test('legacy status without link_endpoint never exposes an old start link',()=>{
   const action=api().APD_telegramConnectionActionHtml;
-  assert.match(action({bot_link:'https://t.me/fixture_bot?start=legacy'},'Conectar Telegram',false),/href="https:\/\/t\.me\/fixture_bot\?start=legacy"/);
+  assert.equal(action({bot_link:'https://t.me/fixture_bot?start=legacy'},'Conectar Telegram',false),'');
 });
 
 test('refresh patch reuses the shared action renderer and fails closed without it',()=>{
   assert.match(refresh,/window\.APD_telegramConnectionActionHtml\(status, label, connected\)/);
-  assert.match(refresh,/status\?\.link_endpoint === '\/api\/telegram\/link'/);
+  assert.match(refresh,/No legacy fallback/);
   assert.match(refresh,/telegramConnectionActionHtml\(status, 'Conectar Telegram', false\)/);
 });
 
@@ -58,6 +58,6 @@ test('POST uses the authenticated helper and rejects cookies, redirects, or cach
 });
 
 test('index loads both cache-busted Telegram patches',()=>{
-  assert.match(html,/telegram_feature_patch\.js\?v=20261204-secure-link2/);
-  assert.match(html,/telegram_live_refresh_patch\.js\?v=20261204-secure-link2/);
+  assert.match(html,/telegram_feature_patch\.js\?v=20261204-secure-link3/);
+  assert.match(html,/telegram_live_refresh_patch\.js\?v=20261204-secure-link3/);
 });
