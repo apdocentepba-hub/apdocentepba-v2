@@ -25,7 +25,7 @@ test('duplicate, invalid or unconfirmed preferences cannot release automatic del
  for(const prefs of [null,[{enabled:true,revision:0}],[{enabled:true,revision:1},{enabled:false,revision:2}],[{enabled:'true',revision:1}]])await assert.rejects(()=>make(prefs,[]).filter());
 });
 test('all reviewed delivery functions receive filtered rows, repeated stage rejected',()=>{
- assert.deepEqual(stage.changed,['runEmailAlertsSweep','sendPendingEmailDigests','runWhatsAppAlertsSweep']);
+ assert.deepEqual(stage.changed,['runEmailAlertsSweep','sendPendingEmailDigests','runWhatsAppAlertsSweep','sendInitialAlertsDigestIfNeeded','runEmailAlertsQueueSweep']);
  assert.throws(()=>stageAutomaticScheduleDelivery(stage.candidate));
  assert.throws(()=>stageAutomaticScheduleDelivery(source.replace('const nuevas = rows.filter(','const nuevas = unrelated.filter(')));
 });
