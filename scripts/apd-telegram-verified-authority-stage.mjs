@@ -6,7 +6,7 @@ export function stageTelegramVerifiedAuthority(source){
  const helper=`async function apdVerifiedTelegramLinkV1(env,field,value){
   if(field!=="user_id"&&field!=="chat_id")throw Error("Invalid Telegram lookup");
   const raw=String(value??"").trim();
-  if(field==="user_id"?!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw):! / returnplaceholder /.test(raw))return null;
+  if(field==="user_id"?!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(raw):!/^[1-9][0-9]{0,15}$/.test(raw))return null;
   const key=field==="user_id"?raw.toLowerCase():raw;
   const rows=await supabaseSelect(env,"apd_telegram_verified_links?"+field+"=eq."+encodeURIComponent(key)+"&select=user_id,chat_id,verified_at&limit=2");
   if(!Array.isArray(rows)||rows.length>1)throw Error("Unverified Telegram link");
@@ -15,7 +15,7 @@ export function stageTelegramVerifiedAuthority(source){
   if(!row||typeof row.user_id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.user_id)||typeof row.chat_id!=="string"||!/^[1-9][0-9]{0,15}$/.test(row.chat_id)||!Number.isFinite(Date.parse(row.verified_at))||(field==="user_id"?row.user_id.toLowerCase()!==key:row.chat_id!==key))throw Error("Unverified Telegram link");
   return {user_id:row.user_id.toLowerCase(),chat_id:row.chat_id,verified_at:row.verified_at};
  }
- `.replace('! / returnplaceholder /.test(raw)','!/^[1-9][0-9]{0,15}$/.test(raw)');
+ `;
  const within=(name,change)=>{
   const start=source.indexOf("async function "+name+"("),end=source.indexOf("\n__name("+name+",",start);
   assert.ok(start>=0&&end>start&&source.split("async function "+name+"(").length===2,"Unknown function "+name);

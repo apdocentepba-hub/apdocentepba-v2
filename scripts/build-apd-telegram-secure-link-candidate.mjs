@@ -22,7 +22,7 @@ function responseFor(result) {
 }
 
 function isStartCommand(text) {
-  return /^\/start(?:@[A-Za-z0-9_]+)?(?:\s|$)/.test(String(text||'').trim());
+  return /^\/start/i.test(String(text||'').trim());
 }
 
 async function authenticateStatusRequest(request,env,url,authenticate,userHint=null) {
@@ -69,6 +69,9 @@ async function suppressLegacyTelegramLink(response) {
     delete safe.state.bot_link;
     safe.state.link_endpoint='/api/telegram/link';
     changed=true;
+  }
+  if(safe.telegram&&typeof safe.telegram==='object'&&Object.hasOwn(safe.telegram,'bot_link')) {
+    safe.telegram={...safe.telegram};delete safe.telegram.bot_link;safe.telegram.link_endpoint='/api/telegram/link';changed=true;
   }
   if(!changed)return response;
   const headers=new Headers(response.headers);
@@ -146,17 +149,23 @@ export function buildApdTelegramSecureLinkCandidate({
         catch { return responseFor({status:400,body:{ok:false,error:'invalid_body'}}); }
         const auth=await authenticateStatusRequest(request,env,url,authenticate,payload?.user_id);
         if(auth.response)return auth.response;
-        return await baseFetch(request,env,ctx);
+        return await suppressLegacyTelegramLink(await baseFetch(request,env,ctx));
       }
 
       if(url.pathname==='/api/telegram/webhook'&&request.method==='POST') {
+        const configuredSecret=getWebhookSecret(env);
+        if(typeof configuredSecret!=='string'||!configuredSecret.trim())return responseFor({status:503,body:{ok:false,error:'telegram_webhook_not_configured'}});
+        if(request.headers.get('X-Telegram-Bot-Api-Secret-Token')!==configuredSecret)return responseFor({status:401,body:{ok:false,error:'unauthorized'}});
         let update;
         try { update=await request.clone().json(); }
-        catch { return await baseFetch(request,env,ctx); }
+        catch { return responseFor({status:400,body:{ok:false,error:'invalid_body'}}); }
 
-        const text=update?.message?.text;
+        const msg=update?.message;
+        const chatId=String(msg?.chat?.id??'');
+        if(msg?.chat?.type!=='private'||msg?.from?.is_bot!==false||!/^[1-9][0-9]{0,15}$/.test(chatId)||String(msg?.from?.id??'')!==chatId)return responseFor({status:400,body:{ok:false,error:'invalid_chat'}});
+        const text=msg?.text;
         if(isStartCommand(text)) {
-          const configuredSecret=getWebhookSecret(env);
+          // All start-like text, including legacy parser variants, is handled here.
           let result;
           try {
             result=await consumeTelegramLink({
