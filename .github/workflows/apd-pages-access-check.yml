@@ -1,51 +1,28 @@
-name: APD isolated release candidate deployment
+name: APD final read-only promotion preflight
 on:
   push:
     branches: ['audit/pages-access-20261205']
 permissions:
   contents: read
-concurrency:
-  group: apd-release-candidate-isolated
-  cancel-in-progress: false
 jobs:
-  candidate:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.sha }}
-          path: audit
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: 97ca357b6a810f93b06e4079e4edce5b2dd494bb
-          path: source
-          persist-credentials: false
-      - name: Rebuild and validate exact known package
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git -C source rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
-          python3 audit/validate_frontend.py source "$RUNNER_TEMP/apd-public"
-          python3 audit/scan_frontend.py "$RUNNER_TEMP/apd-public"
-          python3 audit/prepare_candidate.py "$RUNNER_TEMP/apd-public"
-          mkdir -p "$RUNNER_TEMP/apd-cli"
-          npm install --prefix "$RUNNER_TEMP/apd-cli" --no-audit --no-fund --ignore-scripts wrangler@4.20.3
-      - name: Compare rollback fingerprint and create isolated project only
+      - name: Check candidate and DNS without modifying either
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: python3 audit/preflight_candidate.py
-      - name: Publish only to candidate project (no DNS changes)
+        run: python3 preflight_release.py
+      - name: Check only availability of previously documented preview fixture credentials
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
+          QA_A: ${{ secrets.APD_SCHEDULE_QA_A_ID != '' && secrets.APD_SCHEDULE_QA_A_TOKEN != '' }}
+          QA_B: ${{ secrets.APD_SCHEDULE_QA_B_ID != '' && secrets.APD_SCHEDULE_QA_B_TOKEN != '' }}
         shell: bash
         run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/apd-cli/node_modules/.bin/wrangler" pages deploy "$RUNNER_TEMP/apd-public" --project-name=alertasapd-web-candidate --branch=release
-      - name: Verify candidate and temporary host restrictions
-        run: python3 audit/verify_candidate.py "$RUNNER_TEMP/apd-public"
+          printf 'Previously documented preview fixture A configured: %s\n' "$QA_A"
+          printf 'Previously documented preview fixture B configured: %s\n' "$QA_B"
+          echo 'Preview credentials not retrieved or used against production'
