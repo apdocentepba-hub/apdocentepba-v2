@@ -38,12 +38,14 @@ def canon(rows):return sorted([{k:x.get(k) for k in fields} for x in rows],key=l
 def fingerprint(rows):return hashlib.sha256(json.dumps(canon(rows),sort_keys=True,separators=(',',':')).encode()).hexdigest()
 def others(rows):return sorted([json.dumps(x,sort_keys=True) for x in rows if not(x['name'] in names and x['type'] in types)])
 original={n:routing(n) for n in names}
-assert fingerprint(sum(original.values(),[]))=='6d2f3259787a47d9a9afb2cb3930afcc49ac8a11c9abd0478389493b3a60f8dc','DNS differs from verified backup; no changes'
+assert fingerprint(original[names[1]])=='0882cbb6dd44f286a36a51b7a5a6b90bd4854f410417d63ec2e662fd0c9be455','Apex DNS differs from verified backup; no changes'
 assert len(original[names[0]])==1 and len(original[names[1]])==4
+assert original[names[0]][0]['type']=='CNAME' and original[names[0]][0]['content'].rstrip('.').lower()==target and original[names[0]][0]['proxied'] is False
 before_others=others(records())
 p=call(pages)['result']
 assert p['name']==project and p['production_branch']=='release' and not p.get('source')
-assert all(n==target for n in p.get('domains',[]))
+assert set(p.get('domains',[]))=={target,names[0]}
+assert call(pages+'/domains/'+names[0])['result'].get('status')=='active'
 d=call(pages+'/deployments?per_page=10')['result'][0]
 assert d['url']==expected_deployment
 def web(host,path='/',origin=None):
@@ -68,9 +70,9 @@ for host in [target,expected_deployment.removeprefix('https://')]:
 assert web('alertasapd.com.ar')[0]==200
 assert_backend()
 log('Final preflight: PASS; backup, candidate and backend verified')
-def desired(name):return {'name':name,'type':'CNAME','content':target,'proxied':False,'ttl':300}
+def desired(name):return {'name':name,'type':'CNAME','content':target,'proxied':True,'ttl':1}
 def is_target(r):return r['type']=='CNAME' and r['content'].rstrip('.').lower()==target
-def target_records(rows):return len(rows)==1 and is_target(rows[0]) and rows[0].get('proxied') is False
+def target_records(rows):return len(rows)==1 and is_target(rows[0]) and rows[0].get('proxied') is True
 def original_subset(rows,old):return all(any(all(x.get(k)==y.get(k) for k in fields) for y in old) or is_target(x) for x in rows)
 def set_route(name):
     old=original[name]
@@ -111,25 +113,25 @@ def verify(name):
         status,url,h,b=web(name,path)
         assert status==200 and hashlib.sha256(b).digest()==sha
     # Confirm an internal file is not served by the new public host.
-    assert web(name,'/worker_cloudflare.js')[0] in (403,404,410)
+    assert web(name,'/worker_cloudflare.js')[0] in (403,404,410),'Excluded file still accessible or stale cached response'
 def stop(signum,frame):raise RuntimeError('Interrupted; attempting rollback')
 signal.signal(signal.SIGTERM,stop)
 touched=False
-name=names[0]
-apex=names[1]
-def verify_apex_unchanged():
-    assert canon(routing(apex))==canon(original[apex]),'Apex DNS changed unexpectedly'
-    assert others(records())==before_others,'Non-web DNS changed unexpectedly'
-    assert web(apex)[0]==200,'Apex HTTPS failed'
+name=names[1]; www=names[0]
+def verify_unchanged():
+    assert canon(routing(www))==canon(original[www]),'WWW DNS changed'
+    assert call(pages+'/domains/'+www)['result'].get('status')=='active'
+    verify(www)
+    assert others(records())==before_others,'Non-web DNS changed'
     assert_backend()
 try:
-    verify_apex_unchanged()
+    verify_unchanged()
     assert canon(routing(name))==canon(original[name])
     touched=True
     call(pages+'/domains','POST',{'name':name})
-    log('WWW association created')
+    log('APEX association created')
     set_route(name)
-    log('WWW routing DNS-only verified')
+    log('APEX proxied routing verified')
     deadline=time.monotonic()+900
     previous=None
     while True:
@@ -137,7 +139,7 @@ try:
         v=d.get('validation_data') or {}; w=d.get('verification_data') or {}
         state=(d.get('status'),v.get('status'),v.get('method'),w.get('status'))
         if state!=previous:
-            log('WWW status: '+json.dumps({'domain':state[0],'certificate_validation':state[1],'method':state[2],'verification':state[3],'certificate_authority':d.get('certificate_authority'),'validation_error_present':bool(v.get('error_message')),'verification_error_present':bool(w.get('error_message'))}))
+            log('APEX status: '+json.dumps({'domain':state[0],'certificate_validation':state[1],'method':state[2],'verification':state[3],'certificate_authority':d.get('certificate_authority'),'validation_error_present':bool(v.get('error_message')),'verification_error_present':bool(w.get('error_message'))}))
             previous=state
         if any(x in ('blocked','error','deactivated') for x in (state[0],state[1],state[3])):
             raise RuntimeError('Cloudflare returned terminal validation status')
@@ -145,23 +147,26 @@ try:
             try:
                 assert target_records(routing(name))
                 verify(name)
-                log('WWW HTTPS and assets: PASS')
+                log('APEX HTTPS and assets: PASS')
                 break
             except Exception as e:
-                log('WWW HTTPS check pending: '+type(e).__name__)
-        if time.monotonic()>=deadline:raise RuntimeError('WWW did not pass validation within bounded 15 minute window')
+                log('APEX HTTPS check pending: '+type(e).__name__+' '+str(e)[:120])
+        if time.monotonic()>=deadline:raise RuntimeError('APEX did not pass validation within bounded window')
         time.sleep(15)
-    verify_apex_unchanged()
-    log('Apex and other DNS unchanged: PASS')
-    log('WWW_STAGE_PASS: only www migrated; apex remains original')
+    verify_unchanged()
+    assert target_records(routing(name))
+    log('WWW and non-web DNS unchanged: PASS')
+    log('Backend read-only checks: PASS')
+    log('APEX_STAGE_PASS: both custom domains active; repository visibility untouched')
 except BaseException as e:
-    log('WWW_STAGE_FAILED: '+str(e)[:140])
+    log('APEX_STAGE_FAILED: '+str(e)[:140])
     if touched:
         try:
             restore(name)
-            assert fingerprint(sum([routing(n) for n in names],[]))=='6d2f3259787a47d9a9afb2cb3930afcc49ac8a11c9abd0478389493b3a60f8dc'
-            verify_apex_unchanged()
-            log('WWW_ROLLBACK_PASS: original DNS and apex HTTPS verified')
+            assert fingerprint(routing(name))=='0882cbb6dd44f286a36a51b7a5a6b90bd4854f410417d63ec2e662fd0c9be455'
+            assert web(name)[0]==200
+            verify_unchanged()
+            log('APEX_ROLLBACK_PASS: original apex DNS and HTTPS verified; WWW preserved')
         except Exception as ex:
-            log('WWW_ROLLBACK_MANUAL_REQUIRED: '+str(ex)[:140])
+            log('APEX_ROLLBACK_MANUAL_REQUIRED: '+str(ex)[:140])
     sys.exit(1)
