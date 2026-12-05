@@ -3,7 +3,9 @@ BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='30s';
 CREATE TABLE public.user_schedule_alert_preferences (
- user_id uuid PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
+ user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+ channel text NOT NULL CHECK (channel IN ('email','telegram','whatsapp')),
+ PRIMARY KEY (user_id,channel),
  enabled boolean NOT NULL DEFAULT false,
  revision integer NOT NULL CHECK (revision>=1),
  updated_at timestamptz NOT NULL DEFAULT now()
