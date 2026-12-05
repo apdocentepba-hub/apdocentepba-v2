@@ -6,6 +6,8 @@ import {stageWhatsAppSweepEntitlement} from './apd-whatsapp-sweep-entitlement-st
 import {stageCommercialIndefiniteAccess} from './apd-commercial-indefinite-stage.mjs';
 import {stageChannelCatalogCutover} from './apd-channel-catalog-cutover-stage.mjs';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
+import {commercialAccessCore as oldCore} from './apd-live-commercial-core-baseline.mjs';
+import {commercialAccessCore as correctedCore} from './apd-commercial-access-core.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 export const LIVE_PIN='a8591683e867542d504c2e91243b036b3b0c886f9bb361fc23c1dd79ebf22c85';
 export function prepareLiveChannelCandidate(source){
@@ -30,7 +32,11 @@ export function prepareLiveChannelCandidate(source){
  for(const e of [...edits].reverse())reverse=reverse.replace(e.fixed,()=>e.block);
  assert.equal(reverse,original,'Unrelated changes');
  source=channelAllowedFromResolved.toString().replace('function channelAllowedFromResolved(','function apdChannelAllowedAuditV1(')+'\n'+source;
- const sweep=stageWhatsAppSweepEntitlement(source);
+ const legacyCore=oldCore.toString(),newCore=correctedCore.toString();
+ assert.equal(source.split(legacyCore).length,2,'Live commercial core baseline mismatch');
+ const corrected=source.replace(legacyCore,()=>newCore);
+ assert.equal(corrected.replace(newCore,()=>legacyCore),source,'Commercial core replacement drift');
+ const sweep=stageWhatsAppSweepEntitlement(corrected);
  const anchors=[
  ['free'," if(code==='FREE')return free('free');"],
  ['paid_trial_courtesy','  const paid=[],trial=[],courtesy=[];'],
