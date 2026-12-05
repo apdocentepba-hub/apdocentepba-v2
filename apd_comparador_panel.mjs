@@ -4,7 +4,7 @@
 import {compareOffers} from './scripts/apd-comparador-criterios.mjs?v=20261109-decision1';
 import {assessOfferDecisionSignals} from './scripts/apd-offer-decision-signals.mjs?v=20261114-signals1';
 import {assessComparatorCriterion} from './scripts/apd-comparador-datos-evaluacion.mjs?v=20261112-dothour1';
-import {checkScheduleOverlap,compareSelectedOfferSchedules} from './scripts/apd-mi-jornada-comparador.mjs?v=20261124-modulos';
+import {checkScheduleOverlap,compareSelectedOfferSchedules,schedulesEquivalent} from './scripts/apd-mi-jornada-comparador.mjs?v=20261124-modulos';
 import {simulateWeek,intervalText} from './scripts/apd-week-simulator.mjs?v=20261124-simulator1';
 import {createOfferEconomics} from './scripts/apd-offer-economics-ui.mjs?v=20261124-calendar1';
 import {marginalPay,mergeConfirmedCareerPlanner} from './scripts/apd-career-profile-core.mjs?v=20261127-career3';
@@ -1176,7 +1176,7 @@ window.APD_filterAlertsBySchedule=(offers,planInfo)=>{
  const profile=loadPrivatePlanner();
  if(!profile.jobs.length&&!profile.moduleSchedule?.length)return null;
  return offers.filter(offer=>
-  checkScheduleOverlap(offer.dias_horarios||offer.horario,profile).status==='no-overlap'
+  (!String(offer?.dias_horarios??'').trim()||!String(offer?.horario??'').trim()||schedulesEquivalent(offer.dias_horarios,offer.horario)===true) && checkScheduleOverlap(String(offer?.dias_horarios??'').trim()||offer?.horario,profile).status==='no-overlap'
  );
 };
 
