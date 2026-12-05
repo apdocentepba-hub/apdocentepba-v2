@@ -5,8 +5,9 @@ import {readFileSync} from 'node:fs';
 import {stageAlertScheduleConsistency} from './apd-alert-schedule-consistency-stage.mjs';
 import {checkScheduleOverlap,schedulesEquivalent} from './apd-mi-jornada-comparador.mjs';
 import {hasInsignePlannerAccess} from './apd-insigne-planner-entitlement.mjs';
-const source=readFileSync(new URL('../apd_comparador_panel.mjs',import.meta.url),'utf8');
-const {candidate}=stageAlertScheduleConsistency(source);
+const candidate=readFileSync(new URL('../apd_comparador_panel.mjs',import.meta.url),'utf8');
+const source=candidate.replace('import {checkScheduleOverlap,compareSelectedOfferSchedules,schedulesEquivalent}','import {checkScheduleOverlap,compareSelectedOfferSchedules}').replace("(!String(offer?.dias_horarios??'').trim()||!String(offer?.horario??'').trim()||schedulesEquivalent(offer.dias_horarios,offer.horario)===true) && checkScheduleOverlap(String(offer?.dias_horarios??'').trim()||offer?.horario,profile).status==='no-overlap'","checkScheduleOverlap(offer.dias_horarios||offer.horario,profile).status==='no-overlap'");
+assert.equal(stageAlertScheduleConsistency(source).candidate,candidate,'Published candidate must reproduce exact fix');
 const makeFilter=(text,profile)=>{
  const start=text.indexOf('window.APD_filterAlertsBySchedule='),end=text.indexOf('\n};',start)+3;
  assert.ok(start>=0&&end>start);
