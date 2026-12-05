@@ -8,12 +8,13 @@ const start=builder.indexOf('async function handleAccountScheduleSecureV1(reques
 const stop=builder.indexOf('\n}',start)+2;
 const original=builder.slice(start,stop);
 const route='\nif (path === API_URL_PREFIX3 + "/account/schedule") {return await handleAccountScheduleSecureV1(request,env);}';
-const source=original+route;
+const source=original+route+"\nconst fixtureLegacyScheduleMessage='Disponible con Insigne activo';";
 const now=Date.now(),past=new Date(now-100000).toISOString(),future=new Date(now+100000).toISOString();
 const fixture=code=>({plan:{code},subscription:{user_id:'A',plan_code:code,status:'ACTIVE',source:'fixture',started_at:past,trial_ends_at:future,current_period_ends_at:future}});
 test('schedule exact reviewed legacy handler patched reversibly; fail closed on drift',()=>{
  const r=stageScheduleEntitlementAudit(source);
  assert.equal(r.deployable,false);assert.equal(r.unrelatedBytesPreserved,true);
+ assert.ok(!r.candidate.includes('Disponible con Insigne activo'));assert.ok(r.candidate.includes('Disponible con Completo o la prueba vigente de 14 días'));
  assert.throws(()=>stageScheduleEntitlementAudit(r.candidate));
  assert.throws(()=>stageScheduleEntitlementAudit(source.replace("return isPlanActivo(resolved)","return true&&isPlanActivo(resolved)")));
  assert.throws(()=>stageScheduleEntitlementAudit(original));
