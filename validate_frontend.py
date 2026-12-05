@@ -6,7 +6,9 @@ src=pathlib.Path(sys.argv[1]); dst=pathlib.Path(sys.argv[2])
 tracked=set(subprocess.check_output(['git','-C',str(src),'ls-files','-z']).decode().strip('\0').split('\0'))
 allowed_suffix={'.html','.css','.js','.mjs','.png','.jpg','.jpeg','.webp','.svg','.ico','.json','.webmanifest','.xml','.woff','.woff2','.ttf','.pdf'}
 allowed_dirs={'assets','data','herramientas','carro-tecnologico'}
+reviewed_paths=set(["scripts/apd-home-georef.mjs","scripts/apd-application-diary-ui.mjs","scripts/apd-career-profile-core.mjs","scripts/apd-comparador-criterios.mjs","scripts/apd-comparador-datos-evaluacion.mjs","scripts/apd-favorite-offers.mjs","scripts/apd-insigne-planner-entitlement.mjs","scripts/apd-mi-jornada-comparador.mjs","scripts/apd-mi-jornada-ui.mjs","scripts/apd-mobility-ui.mjs","scripts/apd-offer-decision-signals.mjs","scripts/apd-offer-economics-ui.mjs","scripts/apd-offer-recommendations.mjs","scripts/apd-personal-history-ui.mjs","scripts/apd-school-geodistance.mjs","scripts/apd-week-optimizer-ui.mjs","scripts/apd-week-simulator.mjs","scripts/apd-official-school-identity.mjs","scripts/apd-account-favorites-client.mjs","scripts/apd-account-schedule-client.mjs","scripts/apd-application-diary-client.mjs","scripts/apd-application-diary.mjs","scripts/apd-account-schedule-core.mjs","scripts/apd-account-home-write-policy.mjs","scripts/apd-multimodal-transport.mjs","scripts/apd-amba-bus-routes.mjs","scripts/apd-personal-history.mjs","scripts/apd-historical-vacancy-ui.mjs","scripts/apd-offer-economics.mjs","scripts/apd-offer-economics-calendar.mjs","scripts/apd-week-optimizer.mjs","scripts/apd-account-favorites-core.mjs","scripts/apd-vacancy-snapshot-20261124.mjs","scripts/apd-historical-vacancy.mjs","carro-tecnologico/intermec/Iniciar-Intermec.cmd","carro-tecnologico/intermec/IntermecBridge.ps1"])
 def allowed(p):
+    if p in reviewed_paths: return True
     a=pathlib.PurePosixPath(p)
     if any(x.startswith('.') for x in a.parts) or a.name.startswith(('worker','qa-')): return False
     if p in {'package.json','package-lock.json'}: return False
@@ -38,6 +40,7 @@ def resolve(p,ref):
     return q
 roots={p for p in tracked if allowed(p) and '/' not in p and pathlib.PurePosixPath(p).suffix=='.html'}
 roots|={p for p in ('robots.txt','sitemap.xml','site.webmanifest','logo.png','herramientas/index.html','carro-tecnologico/index.html') if p in tracked}
+roots |= {'carro-tecnologico/intermec/IntermecBridge.ps1'} & tracked
 queue=sorted(roots); selected=set(); missing=set(); blocked=set(); externals=set()
 byname={}
 for p in tracked:
