@@ -1,48 +1,21 @@
-name: APD browser and excluded files lab checks
+name: APD privacy migration dependency inventory
 on:
   push:
     branches: ['audit/pages-access-20261205']
 permissions: {}
 jobs:
-  validate:
+  inventory:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
-      - name: Fetch immutable public source and isolated builder
+      - name: Read pinned repository and isolated scanner
         shell: bash
         run: |
           set -euo pipefail
           git init -q "$RUNNER_TEMP/apd-source"
           git -C "$RUNNER_TEMP/apd-source" fetch --depth=1 https://github.com/apdocentepba-hub/apdocentepba-v2.git 97ca357b6a810f93b06e4079e4edce5b2dd494bb
           git -C "$RUNNER_TEMP/apd-source" checkout --detach FETCH_HEAD
-          test "$(git -C "$RUNNER_TEMP/apd-source" rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
           git init -q "$RUNNER_TEMP/apd-audit"
           git -C "$RUNNER_TEMP/apd-audit" fetch --depth=1 https://github.com/apdocentepba-hub/apdocentepba-v2.git "$GITHUB_SHA"
           git -C "$RUNNER_TEMP/apd-audit" checkout --detach FETCH_HEAD
-      - name: Build ephemeral package and verify byte integrity and dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 "$RUNNER_TEMP/apd-audit/validate_frontend.py" "$RUNNER_TEMP/apd-source" "$RUNNER_TEMP/apd-public"
-      - name: Scan package for restricted paths and credential patterns
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 "$RUNNER_TEMP/apd-audit/scan_frontend.py" "$RUNNER_TEMP/apd-public"
-      - name: Independently verify existing deployment without credentials or modifications
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 "$RUNNER_TEMP/apd-audit/verify_delivery.py" "$RUNNER_TEMP/apd-public"
-      - name: Install pinned browser runner without secrets
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/apd-browser"
-          npm install --prefix "$RUNNER_TEMP/apd-browser" --no-audit --no-fund playwright@1.51.1
-          "$RUNNER_TEMP/apd-browser/node_modules/.bin/playwright" install chromium
-      - name: Test desktop and mobile with all backend requests blocked
-        shell: bash
-        run: |
-          set -euo pipefail
-          NODE_PATH="$RUNNER_TEMP/apd-browser/node_modules" node "$RUNNER_TEMP/apd-audit/browser_check.cjs" "$RUNNER_TEMP/apd-public"
+          python3 "$RUNNER_TEMP/apd-audit/inventory.py" "$RUNNER_TEMP/apd-source"
