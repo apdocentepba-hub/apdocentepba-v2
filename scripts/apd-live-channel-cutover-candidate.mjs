@@ -50,10 +50,12 @@ export function prepareLiveChannelCandidate(source){
  // Preserve every static route dispatch and require native parser success.
  const routes=s=>[...s.matchAll(/^\s*if \(path === [^\n]+/gm)].map(m=>m[0].trim());
  assert.deepEqual(routes(strict.candidate),routes(original),'Route dispatch drift');
+ assert.deepEqual(routes(indefinite.candidate),routes(original),'Compatibility route dispatch drift');
  verifyTrialCandidateSyntax(indefinite.candidate);verifyTrialCandidateSyntax(strict.candidate);
- return {compatibilityCandidate:indefinite.candidate,strictCandidate:strict.candidate,report:{baseSha256:LIVE_PIN,compatibilitySha256:hash(indefinite.candidate),strictSha256:hash(strict.candidate),routeAnchors:routes(original).length,syntax:'PASS',requiresLegacyMigration:true,approvedForDeploy:false}};
+ const compatibilityAssertions=verifyLiveChannelGates(indefinite.candidate,{strict:false});
+ return {compatibilityCandidate:indefinite.candidate,strictCandidate:strict.candidate,report:{baseSha256:LIVE_PIN,compatibilitySha256:hash(indefinite.candidate),strictSha256:hash(strict.candidate),routeAnchors:routes(original).length,compatibilityAssertions,syntax:'PASS',requiresLegacyMigration:true,approvedForDeploy:false}};
 }
-export function verifyLiveChannelGates(candidate){
+export function verifyLiveChannelGates(candidate,{strict=true}={}){
  const now=Date.parse('2026-12-04T12:00:00Z'),id='fixture-user';
  const extract=(name,end)=>{const a=candidate.indexOf('function '+name+'('),z=candidate.indexOf(end,a);assert.ok(a>=0&&z>a);return candidate.slice(a,z+end.length);};
  const h=extract('apdIsIndefiniteCompleteV1','\n }');
@@ -67,14 +69,26 @@ export function verifyLiveChannelGates(candidate){
  [make('TRIAL_14D',{trial_ends_at:past}),false,false],
  [make('COMPLETO',{status:'PENDING'}),false,false],
  [make('COMPLETO',{user_id:'other'}),false,false],
- [make('INSIGNE'),true,false],
- [make('PREMIUM'),true,false],
+ [make('INSIGNE'),true,!strict],
+ [make('PREMIUM'),true,!strict],
+ [make('INSIGNE',{source:'manual_admin_grant',current_period_ends_at:null}),true,!strict],
+ [make('TRIAL_14D',{trial_ends_at:new Date(now).toISOString()}),false,false],
+ [make('COMPLETO',{current_period_ends_at:new Date(now).toISOString()}),false,false],
+ [make('COMPLETO',{started_at:future}),false,false],
+ [make('COMPLETO',{source:'manual_complete_indefinite',trial_ends_at:null,current_period_ends_at:null,mercadopago_preapproval_id:'contract-fixture'}),false,false],
+ [make('FREE',{source:'fallback_frontend'}),false,false],
+ [{...make('COMPLETO'),plan:{code:'FREE'}},false,false],
  [null,false,false]
  ];
  let checks=0;
  for(const n of ['apdChannelAllowedAuditV1','apdWhatsAppSweepChannelAllowedV1']){
   const fn=new Function(h+'\n'+extract(n,'\n}')+'\nreturn '+n)();
   for(const [r,t,w] of fixtures){assert.equal(fn(r,id,'telegram',()=>true,now),t);assert.equal(fn(r,id,'whatsapp',()=>true,now),w);checks+=2;}
+  for(const channel of ['telegram','whatsapp']){
+   assert.equal(fn(make('COMPLETO'),id,channel,()=>false,now),false);
+   assert.equal(fn(make('COMPLETO'),'',channel,()=>true,now),false);
+   checks+=2;
+  }
  }
  return checks;
 }
