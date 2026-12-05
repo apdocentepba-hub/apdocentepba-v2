@@ -1,4 +1,4 @@
-name: APD verify canonical payment return and Worker preservation
+name: APD verify independent hosting after GitHub Pages shutdown
 on:
   push:
     branches: ['audit/pages-access-20261205']
@@ -7,13 +7,24 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify return URL, other binding metadata, cron and backend
+          path: audit
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: b530d09a8208e8a5f7052b2c253188083ddc39dd
+          persist-credentials: false
+          path: source
+      - name: Build approved static package
+        run: |
+          python3 audit/validate_frontend.py source "$RUNNER_TEMP/apd-public"
+          python3 audit/scan_frontend.py "$RUNNER_TEMP/apd-public"
+      - name: Verify official site without GitHub Pages
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: python3 -u verify.py
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -u audit/post_unpublish.py "$RUNNER_TEMP/apd-public"
