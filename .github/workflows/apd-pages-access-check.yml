@@ -1,63 +1,26 @@
-name: APD isolated Pages synthetic smoke
+name: APD frontend packaging dry run
 on:
   push:
     branches: ['audit/pages-access-20261205']
 permissions: {}
-concurrency:
-  group: apd-isolated-pages-synthetic-smoke
-  cancel-in-progress: false
 jobs:
-  smoke:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 5
     steps:
-      - name: Prepare synthetic assets and pinned CLI (no Cloudflare credentials)
+      - name: Fetch immutable public source and isolated builder
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/apd-synthetic-site" "$RUNNER_TEMP/apd-cli"
-          printf '%s\n' '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>Static smoke test</title><p>APD_SYNTHETIC_SMOKE_20261205</p></html>' > "$RUNNER_TEMP/apd-synthetic-site/index.html"
-          printf '%s\n' 'User-agent: *' 'Disallow: /' > "$RUNNER_TEMP/apd-synthetic-site/robots.txt"
-          printf '%s\n' '/*' '  X-Robots-Tag: noindex, nofollow' > "$RUNNER_TEMP/apd-synthetic-site/_headers"
-          npm install --prefix "$RUNNER_TEMP/apd-cli" --no-audit --no-fund --ignore-scripts wrangler@4.20.3
-          "$RUNNER_TEMP/apd-cli/node_modules/.bin/wrangler" --version
-      - name: Create only a new dedicated static Pages project
-        env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
-          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import os,sys,json,re,urllib.request,urllib.error
-          account=os.environ['CF_ACCOUNT'].strip(); token=os.environ['CF_TOKEN'].strip()
-          if not token or not re.fullmatch(r'[0-9a-fA-F]{32}',account): sys.exit('Missing credentials')
-          project='apd-static-lab-20261205'
-          base='https://api.cloudflare.com/client/v4/accounts/'+account+'/pages/projects'
-          def request(url,method='GET',body=None):
-              req=urllib.request.Request(url,method=method,data=json.dumps(body).encode() if body is not None else None,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
-              try:
-                  with urllib.request.urlopen(req,timeout=20) as response: return response.status,json.load(response)
-              except urllib.error.HTTPError as e: return e.code,{}
-          code,_=request(base+'/'+project)
-          if code!=404: sys.exit('Safety stop: project already exists or lookup unsuccessful (HTTP '+str(code)+')')
-          code,payload=request(base,'POST',{'name':project,'production_branch':'lab'})
-          if code not in (200,201) or not payload.get('success') or payload.get('result',{}).get('name')!=project: sys.exit('Project creation failed HTTP '+str(code))
-          print('Isolated project creation: PASS')
-          PY
-      - name: Deploy synthetic files only
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
+          git init -q "$RUNNER_TEMP/apd-source"
+          git -C "$RUNNER_TEMP/apd-source" fetch --depth=1 https://github.com/apdocentepba-hub/apdocentepba-v2.git 97ca357b6a810f93b06e4079e4edce5b2dd494bb
+          git -C "$RUNNER_TEMP/apd-source" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/apd-source" rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
+          git init -q "$RUNNER_TEMP/apd-audit"
+          git -C "$RUNNER_TEMP/apd-audit" fetch --depth=1 https://github.com/apdocentepba-hub/apdocentepba-v2.git "$GITHUB_SHA"
+          git -C "$RUNNER_TEMP/apd-audit" checkout --detach FETCH_HEAD
+      - name: Build ephemeral package and verify byte integrity and dependencies
         shell: bash
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/apd-cli/node_modules/.bin/wrangler" pages deploy "$RUNNER_TEMP/apd-synthetic-site" --project-name=apd-static-lab-20261205 --branch=lab
-      - name: Verify anonymous HTTPS and synthetic response
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 15 https://apd-static-lab-20261205.pages.dev/ -o "$RUNNER_TEMP/apd-smoke-result.html"
-          grep -q APD_SYNTHETIC_SMOKE_20261205 "$RUNNER_TEMP/apd-smoke-result.html"
-          echo 'Public synthetic HTTPS smoke: PASS'
+          python3 "$RUNNER_TEMP/apd-audit/validate_frontend.py" "$RUNNER_TEMP/apd-source" "$RUNNER_TEMP/apd-public"
