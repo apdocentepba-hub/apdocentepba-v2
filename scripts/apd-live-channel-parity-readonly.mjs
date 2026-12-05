@@ -8,6 +8,7 @@ import {stageScheduleBellRoute} from './apd-schedule-bell-route-stage.mjs';
 import {stageAutomaticScheduleDelivery} from './apd-automatic-schedule-delivery-stage.mjs';
 import {stageBotAlertChoice} from './apd-bot-alert-choice-stage.mjs';
 import {stageTelegramAutomaticDelivery} from './apd-telegram-auto-delivery-stage.mjs';
+import {stageLiveSecureChannelLink} from './apd-live-secure-channel-link-stage.mjs';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(process.env.GITHUB_REPOSITORY,'apdocentepba-hub/apdocentepba-v2');
@@ -130,6 +131,16 @@ async function main(){
   telegramAuto.push({mode,sha256:sha(next.candidate),syntax:'PASS',disabledGuard:'PASS',approvedForDeploy:false});
  }
  console.log('APD_LIVE_TELEGRAM_AUTO '+JSON.stringify(telegramAuto));
+ const secure=[];
+ for(const [mode,src] of [['compatibility',prepared.compatibilityCandidate],['strict',prepared.strictCandidate]]){
+  const base=stageTelegramAutomaticDelivery(stageBotAlertChoice(stageAutomaticScheduleDelivery(stageScheduleBellRoute(stageScheduleEntitlementAudit(src).candidate).candidate).candidate).candidate).candidate;
+  let next;
+  try{next=stageLiveSecureChannelLink(base);}catch(e){console.log('APD_SECURE_LINK_STAGE_BLOCK '+JSON.stringify({mode,anchor:String(e?.message||'').match(/^(?:Unknown function [A-Za-z0-9_]+|Unexpected anchor|Worker export drift|Legacy link builder drift|Already staged|Unrelated changes)/)?.[0]||'other',line:String(e?.stack||'').match(/(?:apd-telegram-verified-authority-stage|apd-live-secure-channel-link-stage)\.mjs:\d+:\d+/)?.[0]||'unknown'}));throw e;}
+  verifyTrialCandidateSyntax(next.candidate);
+  assert.equal(verifyLiveChannelGates(next.candidate,{strict:mode==='strict'}),76);
+  secure.push({mode,sha256:sha(next.candidate),syntax:'PASS',verifiedAuthority:true,approvedForDeploy:false});
+ }
+ console.log('APD_LIVE_SECURE_LINK '+JSON.stringify(secure));
  assert.equal(await current(),version,'Concurrent deployment');
  console.log('APD_LIVE_PARITY '+JSON.stringify({version,bytes:bytes.length,sha256:sha(bytes),candidateSha256:sha(candidate),bindingCount:data.bindings?.length,cronCount:crons.length,features,funcs,sourceExport:false,writes:0}));
 }
