@@ -1,10 +1,11 @@
 import {validateBellRow,validateBellWrite} from './apd-schedule-bell-core.mjs';
-export function createScheduleBellClient({getToken,fetcher,base}){
+export function createScheduleBellClient({getToken,fetcher,base,channel="email"}){
+ if(!["email","telegram","whatsapp"].includes(channel))throw Error("Canal inválido");
  let owner='',epoch=0,record=null,busy=false;
  const scope=()=>{const token=String(getToken()||'');if(token!==owner){owner=token;epoch++;record=null;busy=false;}return token;};
  async function request(method,body){
   const token=scope(),generation=epoch;if(!token)throw Error('Ingresá a tu cuenta');
-  const response=await fetcher(base+'/api/account/schedule-bell',{method,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const response=await fetcher(base+'/api/account/schedule-bell?channel='+channel,{method,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
   const data=await response.json();
   if(scope()!==token||epoch!==generation)throw Error('La sesión cambió');
   if(!response.ok||data?.ok!==true)throw Error(data?.message||'No disponible');
