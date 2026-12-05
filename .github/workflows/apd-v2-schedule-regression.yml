@@ -2,7 +2,7 @@ name: APD schedule regression QA
 on:
   push:
     branches: ['lab/chatgpt-v2-reconciliation-20261204']
-    paths: ['.github/workflows/apd-v2-schedule-regression.yml','scripts/apd-alert-schedule-consistency-stage.mjs','scripts/test-apd-alert-schedule-consistency.mjs','scripts/apd-schedule-entitlement-audit-stage.mjs','scripts/apd-insigne-planner-entitlement.mjs','scripts/test-apd-insigne-planner-entitlement.mjs','scripts/apd-notification-schedule-policy.mjs','scripts/test-apd-notification-schedule-policy.mjs','scripts/apd-schedule-bell-core.mjs','scripts/apd-schedule-bell-client.mjs','scripts/test-apd-schedule-bell.mjs','scripts/apd-schedule-bell-view.mjs','scripts/test-apd-schedule-bell-view.mjs','scripts/apd-automatic-schedule-delivery-stage.mjs','scripts/test-apd-automatic-schedule-delivery-stage.mjs']
+    paths: ['.github/workflows/apd-v2-schedule-regression.yml','scripts/apd-alert-schedule-consistency-stage.mjs','scripts/test-apd-alert-schedule-consistency.mjs','scripts/apd-schedule-entitlement-audit-stage.mjs','scripts/apd-insigne-planner-entitlement.mjs','scripts/test-apd-insigne-planner-entitlement.mjs','scripts/apd-notification-schedule-policy.mjs','scripts/test-apd-notification-schedule-policy.mjs','scripts/apd-schedule-bell-core.mjs','scripts/apd-schedule-bell-client.mjs','scripts/test-apd-schedule-bell.mjs','scripts/apd-schedule-bell-view.mjs','scripts/test-apd-schedule-bell-view.mjs','scripts/apd-automatic-schedule-delivery-stage.mjs','scripts/test-apd-automatic-schedule-delivery-stage.mjs','scripts/apd-bot-alert-choice.mjs','scripts/apd-bot-alert-choice-stage.mjs','scripts/test-apd-bot-alert-choice.mjs']
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test scripts/test-apd-alert-schedule-consistency.mjs scripts/test-apd-insigne-planner-entitlement.mjs scripts/test-apd-schedule-entitlement-audit.mjs scripts/test-apd-mi-jornada-comparador.mjs scripts/test-apd-alert-schedule-controls.mjs
-      - run: node --test scripts/test-apd-automatic-schedule-delivery-stage.mjs
+      - run: node --test scripts/test-apd-bot-alert-choice.mjs scripts/test-apd-automatic-schedule-delivery-stage.mjs
       - run: node --test scripts/test-apd-schedule-bell.mjs scripts/test-apd-schedule-bell-view.mjs
       - run: |
           if [ -f scripts/test-apd-notification-schedule-policy.mjs ]; then node --test scripts/test-apd-notification-schedule-policy.mjs; fi
