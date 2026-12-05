@@ -83,3 +83,24 @@ test('form session guard is permanently revoked after observed account change',(
  token='B';assert.equal(guard(),false);
  token='A';assert.equal(guard(),false);
 });
+
+test('exact clock client keeps module revisions synchronized and clears stale clocks',async()=>{
+ let token='A',row={modules:['M1-1'],revision:1,clock_revision:null,clock_intervals:[]};
+ const fetcher=async(url,init)=>{
+  const isClock=new URL(url).pathname.endsWith('/schedule-clocks'),body=init.body?JSON.parse(init.body):null;
+  if(token!=='A')return new Response(JSON.stringify({ok:true,...(isClock?{modules:[],revision:0,clocks:[]}:{schedule:{modules:[],revision:0}})}));
+  if(init.method==='PUT'){
+   if(body.revision!==row.revision)return new Response(JSON.stringify({ok:false,message:'Conflicto'}),{status:409});
+   row=isClock?{...row,clock_intervals:body.clocks,clock_revision:row.revision+1,revision:row.revision+1}:{...row,modules:body.modules,revision:row.revision+1};
+  }
+  return new Response(JSON.stringify({ok:true,...(isClock?{modules:row.modules,revision:row.revision,clocks:row.clock_revision===row.revision?row.clock_intervals:[]}:{schedule:{modules:row.modules,revision:row.revision}})}));
+ };
+ const c=createScheduleClient({getToken:()=>token,base:'https://fixture.invalid',fetcher,exactClocks:true});
+ await c.reload();await c.reloadClocks();
+ const clocks=[{module:'M1-1',start:'07:20',end:'08:20'}];
+ assert.deepEqual(await c.persistClocks(clocks),{modules:['M1-1'],revision:2,clocks});
+ assert.equal(c.peek().revision,2);
+ await c.persist(['M1-1','T0-2']);assert.equal(c.peekClocks(),null);
+ assert.deepEqual((await c.reloadClocks()).clocks,[]);
+ token='B';assert.equal(c.peekClocks(),null);assert.equal(c.peek(),null);
+});
