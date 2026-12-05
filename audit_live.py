@@ -30,7 +30,7 @@ def get(host,path):
         with urllib.request.urlopen(req,timeout=12) as res:return res.status,urllib.parse.urlsplit(res.geturl()).hostname,{k.lower():v for k,v in res.headers.items()},res.read()
     except urllib.error.HTTPError as e:return e.code,None,{},b''
 # Permit only Cloudflare's injected analytics tag in HTML; never normalize executable application files.
-beacon=re.compile(rb'<script\b(?=[^>]*\bsrc=["\x27]https://static\.cloudflareinsights\.com/beacon\.min\.js[^"\x27]*["\x27])[^>]*>\s*</script>',re.I)
+beacon=re.compile(rb'<script\b(?=[^>]*\bsrc=["\x27]https://static\.cloudflareinsights\.com/beacon\.min\.js(?:/[a-zA-Z0-9]+)?["\x27])(?=[^>]*\bdata-cf-beacon=)[^>]*></script>\r?\n(?=</body>)',re.I)
 def compare(item):
     host,p=item; rel=p.relative_to(root).as_posix(); path='/' if rel=='index.html' else '/'+urllib.parse.quote(rel)
     expected=p.read_bytes()

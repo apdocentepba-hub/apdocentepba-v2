@@ -1,4 +1,4 @@
-name: APD diagnose HTML transformation differences
+name: APD strict post-migration parity including verified Cloudflare beacon
 on:
   push:
     branches: ['audit/pages-access-20261205']
@@ -24,5 +24,8 @@ jobs:
           test "$(git -C source rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
           python3 audit/validate_frontend.py source "$RUNNER_TEMP/apd-public"
           python3 audit/scan_frontend.py "$RUNNER_TEMP/apd-public"
-      - name: Compare HTML samples without credentials
-        run: python3 -u audit/diagnose.py "$RUNNER_TEMP/apd-public"
+      - name: Verify both live domains (read only)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 -u audit/audit_live.py "$RUNNER_TEMP/apd-public"
