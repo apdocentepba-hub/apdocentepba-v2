@@ -38,7 +38,7 @@ export function stageAutomaticScheduleDelivery(source){
  };
  const original=source;
  within('runEmailAlertsSweep','const storedAlerts = await loadStoredEmailAlerts(env, userId, 80);','const storedAlerts = await apdFilterAutomaticScheduleV1(env,userId,await loadStoredEmailAlerts(env, userId, 80)).catch(()=>[]);');
- within('sendPendingEmailDigests','const nuevas = rows.filter((x) => x && x.is_active !== false).sort','const scheduleRows=await apdFilterAutomaticScheduleV1(env,user.id,rows).catch(()=>[]);\n    const nuevas = scheduleRows.filter((x) => x && x.is_active !== false).sort');
+ within('sendPendingEmailDigests','const nuevas = rows.filter(','const scheduleRows=await apdFilterAutomaticScheduleV1(env,user.id,rows).catch(()=>[]);\n    const nuevas = scheduleRows.filter(');
  within('runWhatsAppAlertsSweep','const alertsToSend = items.slice(0, WHATSAPP_ALERTS_PER_USER_MAX);','const scheduleItems=await apdFilterAutomaticScheduleV1(env,userId,items).catch(()=>[]);\n      if(!scheduleItems.length){skippedCount++;continue;}\n      const alertsToSend = scheduleItems.slice(0, WHATSAPP_ALERTS_PER_USER_MAX);');
  let reversed=source;for(const entry of [...edits].reverse())reversed=reversed.replace(entry.patched,()=>entry.block);
  assert.equal(reversed,original,'Unrelated changes');
