@@ -1,0 +1,23 @@
+name: APD V2 offline reconciliation QA
+on:
+  push:
+    branches: ['lab/chatgpt-v2-reconciliation-20261204']
+    paths: ['.github/workflows/apd-v2-reconciled-offline-qa.yml','scripts/compose-reconciled-v2.mjs','scripts/apd-channel-catalog-cutover-stage.mjs','scripts/apd-private-channel-response.mjs','scripts/build-apd-telegram-secure-link-candidate.mjs','scripts/test-apd-channel-catalog-cutover.mjs']
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.ref == 'refs/heads/lab/chatgpt-v2-reconciliation-20261204'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reproduce candidate and verify tests (no secrets or external service calls)
+        run: |
+          node scripts/compose-reconciled-v2.mjs --snapshot-only
+          node --test scripts/test-apd-reconciled-channel-entrypoint.mjs scripts/test-apd-channel-catalog-cutover.mjs scripts/test-apd-private-channel-response.mjs scripts/test-apd-channel-crypto-offline.mjs scripts/test-apd-telegram-secure-link-worker-candidate.mjs scripts/test-apd-telegram-secure-link-integration.mjs scripts/test-apd-email-source-completeness.mjs scripts/test-apd-email-fresh-identity.mjs
