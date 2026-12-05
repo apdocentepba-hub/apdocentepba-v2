@@ -7,6 +7,7 @@ import {stageScheduleEntitlementAudit} from './apd-schedule-entitlement-audit-st
 import {stageScheduleBellRoute} from './apd-schedule-bell-route-stage.mjs';
 import {stageAutomaticScheduleDelivery} from './apd-automatic-schedule-delivery-stage.mjs';
 import {stageBotAlertChoice} from './apd-bot-alert-choice-stage.mjs';
+import {stageTelegramAutomaticDelivery} from './apd-telegram-auto-delivery-stage.mjs';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(process.env.GITHUB_REPOSITORY,'apdocentepba-hub/apdocentepba-v2');
@@ -114,6 +115,21 @@ async function main(){
   choices.push({mode,sha256:sha(next.candidate),syntax:'PASS',approvedForDeploy:false});
  }
  console.log('APD_LIVE_BOT_CHOICE '+JSON.stringify(choices));
+ const telegramAuto=[];
+ for(const [mode,src] of [['compatibility',prepared.compatibilityCandidate],['strict',prepared.strictCandidate]]){
+  const base=stageBotAlertChoice(stageAutomaticScheduleDelivery(stageScheduleBellRoute(stageScheduleEntitlementAudit(src).candidate).candidate).candidate).candidate;
+  const next=stageTelegramAutomaticDelivery(base);
+  verifyTrialCandidateSyntax(next.candidate);
+  assert.equal(next.enabledByDefault,false);
+  assert.equal(verifyLiveChannelGates(next.candidate,{strict:mode==='strict'}),76);
+  const begin=next.candidate.indexOf('async function apdTelegramAutoCronV1('),end=next.candidate.indexOf('\n}\n',begin)+2;
+  assert.ok(begin>=0&&end>begin);
+  const disabledFn=new Function(next.candidate.slice(begin,end)+'\nreturn apdTelegramAutoCronV1;')();
+  await disabledFn({},Object.freeze({APD_TELEGRAM_AUTO_ENABLED:"false"}));
+  await disabledFn({},Object.freeze({}));
+  telegramAuto.push({mode,sha256:sha(next.candidate),syntax:'PASS',disabledGuard:'PASS',approvedForDeploy:false});
+ }
+ console.log('APD_LIVE_TELEGRAM_AUTO '+JSON.stringify(telegramAuto));
  assert.equal(await current(),version,'Concurrent deployment');
  console.log('APD_LIVE_PARITY '+JSON.stringify({version,bytes:bytes.length,sha256:sha(bytes),candidateSha256:sha(candidate),bindingCount:data.bindings?.length,cronCount:crons.length,features,funcs,sourceExport:false,writes:0}));
 }
