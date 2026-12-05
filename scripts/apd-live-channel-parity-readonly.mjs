@@ -9,6 +9,7 @@ import {stageAutomaticScheduleDelivery} from './apd-automatic-schedule-delivery-
 import {stageBotAlertChoice} from './apd-bot-alert-choice-stage.mjs';
 import {stageTelegramAutomaticDelivery} from './apd-telegram-auto-delivery-stage.mjs';
 import {stageLiveSecureChannelLink} from './apd-live-secure-channel-link-stage.mjs';
+import {stageExactClockRoute} from './apd-exact-clock-route-stage.mjs';
 import {verifyLiveSecureChannelBoundary} from './apd-live-secure-channel-boundary-test.mjs';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -143,6 +144,16 @@ async function main(){
   secure.push({mode,sha256:sha(next.candidate),syntax:'PASS',verifiedAuthority:true,boundary,approvedForDeploy:false});
  }
  console.log('APD_LIVE_SECURE_LINK '+JSON.stringify(secure));
+ const clockResults=[];
+ for(const [mode,src] of [['compatibility',prepared.compatibilityCandidate],['strict',prepared.strictCandidate]]){
+  const base=stageExactClockRoute(stageScheduleBellRoute(stageScheduleEntitlementAudit(src).candidate).candidate).candidate;
+  const next=stageLiveSecureChannelLink(stageTelegramAutomaticDelivery(stageBotAlertChoice(stageAutomaticScheduleDelivery(base).candidate).candidate).candidate);
+  verifyTrialCandidateSyntax(next.candidate);
+  assert.equal(verifyLiveChannelGates(next.candidate,{strict:mode==='strict'}),76);
+  const boundary=await verifyLiveSecureChannelBoundary(next.candidate);
+  clockResults.push({mode,sha256:sha(next.candidate),syntax:'PASS',boundary,approvedForDeploy:false});
+ }
+ console.log('APD_LIVE_EXACT_CLOCKS '+JSON.stringify(clockResults));
  assert.equal(await current(),version,'Concurrent deployment');
  console.log('APD_LIVE_PARITY '+JSON.stringify({version,bytes:bytes.length,sha256:sha(bytes),candidateSha256:sha(candidate),bindingCount:data.bindings?.length,cronCount:crons.length,features,funcs,sourceExport:false,writes:0}));
 }
