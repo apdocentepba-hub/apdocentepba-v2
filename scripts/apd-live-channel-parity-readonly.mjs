@@ -1,0 +1,40 @@
+// Read-only production parity check. Do not print or persist live source or binding values.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+const sha=b=>createHash('sha256').update(b).digest('hex');
+assert.equal(process.env.GITHUB_REPOSITORY,'apdocentepba-hub/apdocentepba-v2');
+const token=process.env.CLOUDFLARE_API_TOKEN;
+const configured=String(process.env.CLOUDFLARE_ACCOUNT_ID||'').trim();
+const worker='ancient-wildflower-cd37';
+async function main(){
+ assert.ok(token,'Credential unavailable');
+ const get=async p=>{
+  const r=await fetch('https://api.cloudflare.com/client/v4'+p,{method:'GET',headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(20000)});
+  assert.ok(r.ok,'Cloudflare HTTP '+r.status);const j=await r.json();assert.ok(j.success===true,'Cloudflare rejected read');return j.result;
+ };
+ const accounts=await get('/accounts?per_page=50');
+ const id=configured||(accounts?.length===1?String(accounts[0].id):'');
+ assert.ok(/^[a-f0-9]{32}$/i.test(id)&&accounts.some(a=>a.id===id),'Account selection failed');
+ const root='/accounts/'+id+'/workers/';
+ const current=async()=>{const d=await get(root+'scripts/'+worker+'/deployments');const v=(d?.deployments?.[0]?.versions||[]).filter(x=>Number(x.percentage)>0);assert.ok(v.length===1&&Number(v[0].percentage)===100&&/^[a-f0-9-]{36}$/i.test(v[0].version_id),'Unexpected traffic allocation');return v[0].version_id;};
+ const version=await current();
+ const data=await get(root+'workers/'+worker+'/versions/'+version+'?include=modules');
+ assert.ok(data.id===version&&data.modules?.length===1&&data.main_module===data.modules[0].name,'Unexpected module layout');
+ const encoded=data.modules[0].content_base64;
+ assert.ok(typeof encoded==='string'&&encoded.length<5000000,'Unexpected source size');
+ const bytes=Buffer.from(encoded,'base64'),live=bytes.toString('utf8');
+ assert.ok(Buffer.from(live).equals(bytes),'Invalid UTF-8');
+ const base=readFileSync('worker-live/worker_hotfix.js','utf8');
+ const candidate=readFileSync('tmp/apd-reconciled-v2/worker_hotfix.mjs','utf8');
+ const names=['resolveTelegramEntitlement','resolveWhatsAppEntitlement','resolverPlanUsuario','isPlanActivo','handleTelegramWebhook','handleWhatsAppWebhook','handleTelegramStatus','handleWhatsAppStatus','getTelegramState','getTelegramUserIdByChat','saveTelegramState','runWhatsAppAlertsSweep','runEmailAlertsSweep','getSessionUserByBearer','handleGuardarPreferenciasChannelsAware'];
+ const sections=(s,name)=>{const re=new RegExp('(?:^|\\n)(?:async )?function '+name+'\\(','g'),rows=[];for(const m of s.matchAll(re)){const a=m.index+(m[0].startsWith('\n')?1:0),z=s.indexOf('\n__name('+name+',',a);if(z>a)rows.push(sha(s.slice(a,z)));else rows.push(null);}return rows;};
+ const funcs=names.map(name=>{const l=sections(live,name),b=sections(base,name),c=sections(candidate,name);return {name,live:l.length,historical:b.length,candidate:c.length,sameHistorical:l.length===1&&l[0]!==null&&l[0]===b[0],sameCandidate:l.length===1&&l[0]!==null&&l[0]===c[0]};});
+ const features={legacyWhatsAppCopy:live.includes('WhatsApp queda reservado para el plan Insigne'),legacyWhatsAppGate:live.includes('flags?.whatsapp || planCode === "INSIGNE"'),commercialCore:live.includes('apdCommercialNewToolsV1'),indefinite:live.includes('apdIsIndefiniteCompleteV1'),verifiedTelegramLink:live.includes('apdVerifiedTelegramLinkV1'),catalogCutover:live.includes('apdChannelCatalogCutoverV1'),secureTelegramRpc:live.includes('apd_telegram_consume_link')};
+ const schedules=await get(root+'scripts/'+worker+'/schedules');
+ const crons=Array.isArray(schedules)?schedules:schedules?.schedules||schedules?.crons;
+ assert.ok(Array.isArray(crons),'Schedule metadata unavailable');
+ assert.equal(await current(),version,'Concurrent deployment');
+ console.log('APD_LIVE_PARITY '+JSON.stringify({version,bytes:bytes.length,sha256:sha(bytes),candidateSha256:sha(candidate),bindingCount:data.bindings?.length,cronCount:crons.length,features,funcs,sourceExport:false,writes:0}));
+}
+main().catch(e=>{console.error('APD live parity blocked: '+(e?.message?.match(/^(Cloudflare HTTP \d{3}|Credential unavailable|Account selection failed|Unexpected traffic allocation|Unexpected module layout|Unexpected source size|Invalid UTF-8|Schedule metadata unavailable|Concurrent deployment|Cloudflare rejected read)$/)?.[0]||'unexpected failure (details suppressed)'));process.exitCode=1;});
