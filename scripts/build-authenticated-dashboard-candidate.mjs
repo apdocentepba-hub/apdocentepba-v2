@@ -11,6 +11,24 @@ const expected = manifest.modules.find(x=>x.name==='worker_hotfix.js')?.sha256;
 const actual = crypto.createHash('sha256').update(base).digest('hex');
 assert.equal(actual, expected, 'Canonical production Worker was modified; build rejected');
 
+// Reconcile the known historical snapshot that already contains this endpoint.
+// Never accept a partially applied or unknown snapshot as an existing candidate.
+if (base.includes("async function handleAccountPreferencesSecureV1(request, env) {")) {
+  assert.equal(actual, '335a62e1ab6127cf50b38000845766c7d7d5e2c314e2e002e996e41ace146a9c', 'Existing endpoint on unreviewed snapshot');
+  for (const anchor of [
+  "async function handleAccountPreferencesSecureV1(request, env) {",
+  "return await handleAccountPreferencesSecureV1(request, env);",
+  "if (path === API_URL_PREFIX3 + \"/account/preferences\") {",
+  "const select = includePassword ? \"id,nombre,apellido,email,celular,password_hash,activo,ultimo_login\" : \"id,nombre,apellido,email,celular,activo,ultimo_login\";",
+  "celular: user2.celular || \"\", activo: user2.activo !== false, ultimo_login: user2.ultimo_login || null } });"
+]) {
+    assert.equal(base.split(anchor).length, 2, 'Existing endpoint contract missing or ambiguous: ' + anchor);
+  }
+  const output = "tmp/authenticated-dashboard-candidate/worker_hotfix.mjs";
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  fs.writeFileSync(output, base, 'utf8');
+  console.log('Created isolated candidate from reviewed existing endpoint; canonical bytes preserved.');
+} else {
 let content = base;
 function replaceExactlyOnce(before, after) {
   assert.equal(content.split(before).length, 2, 'Source anchor missing or ambiguous: ' + before.slice(0,65));
@@ -60,3 +78,5 @@ const folder = 'tmp/authenticated-dashboard-candidate';
 fs.mkdirSync(folder, {recursive:true});
 fs.writeFileSync(path.join(folder, 'worker_hotfix.mjs'), content, 'utf8');
 console.log('Created isolated authenticated Worker candidate. Canonical production bytes preserved.');
+
+}
