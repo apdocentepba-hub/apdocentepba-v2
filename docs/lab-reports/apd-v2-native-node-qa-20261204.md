@@ -1,0 +1,5 @@
+# QA nativa de Node.js — 04/12/2026 23:01 ART
+
+GitHub Actions run 47465013114, commit b986623c91ba65c218c31c238a312d93e5eee61d, job 145499520294: success. Se ejecutó composer real en Node 22, no V8 adaptado. SHA256 final caf681c13209ddf3079b0dc2626b95fa3e81dcbbb3906cbdba875632121025f3. Suite de ocho archivos: 49 tests, 49 pass, 0 fail, 0 skipped. El fixture del Worker registró ausencia deliberada de TELEGRAM_BOT_TOKEN; no hubo envío real. No se usaron secrets, artefactos persistentes ni proveedores de mensajería. Repositorio público y runner estándar gratuito.
+
+Se añadió flujo de lectura Cloudflare limitado a versión activa, hashes de funciones y marcadores booleanos; no exporta bundle, binding values ni secretos. Run 47465140671 disparado por commit 4bbff71c9deffaef3b9f6ef59365e111a905d89f; resultado aún no observado al registrar esta nota. No se autoriza deploy del snapshot histórico. Migración de cuatro grants pendiente de compatibilidad runtime. Sin Mi PC ni mutación productiva durante esta intervención.
