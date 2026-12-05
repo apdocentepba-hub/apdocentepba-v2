@@ -7,7 +7,10 @@ import {buildApdTelegramSecureLinkCandidate} from './build-apd-telegram-secure-l
 
 test('exact historical base composes through verified Telegram authority and produces wrapper entrypoint',()=>{
  const report=composeReconciledV2(readFileSync('worker-live/worker_hotfix.js','utf8'));
- assert.equal(report.report.length,13);
+ assert.equal(report.report.length,15);
+ assert.deepEqual(report.report.slice(-2).map(x=>x.name),['email_source_completeness','email_fresh_identity']);
+ assert.match(report.candidate,/apdFreshEmailRowsV1\(storedAlertsRaw,refreshResult\?\.fresh_offer_ids\)/);
+ assert.match(report.candidate,/ABC email pagination limit reached/);
  assert.equal(report.candidateSha256,RECONCILED_CHANNEL_SOURCE_SHA256);
  assert.equal(report.approvedForDeploy,false);
  const entry=renderReconciledChannelEntrypoint(report.candidate);
