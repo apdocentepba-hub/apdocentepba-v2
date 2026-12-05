@@ -56,6 +56,13 @@
     }
   }
 
+  function invalidateOnlyMatchingSession(owner, bearer, authorization) {
+    if (!owner || !bearer || authorization !== 'Bearer ' + bearer) return false;
+    if (getUserToken() !== owner || getAuthBearer() !== bearer) return false;
+    invalidateAuthSession();
+    return true;
+  }
+
   function clearLegacyAuthIfNeeded() {
     const userId = getUserToken();
     const session = getSessionToken();
@@ -118,6 +125,7 @@
     window.workerFetchJson = async function patchedWorkerFetchJson(path, options = {}) {
       const headers = { ...(options.headers || {}) };
       const bearer = getAuthBearer();
+      const owner = getUserToken();
 
       if (bearer && !headers.Authorization) {
         headers.Authorization = `Bearer ${bearer}`;
@@ -127,6 +135,7 @@
         headers['Content-Type'] = 'application/json';
       }
 
+      const authorization = headers.Authorization;
       const res = await fetch(`${WORKER_URL}${path}`, {
         ...options,
         headers
@@ -138,14 +147,14 @@
         data = text ? JSON.parse(text) : null;
       } catch {
         if (res.status === 401) {
-          invalidateAuthSession();
+          invalidateOnlyMatchingSession(owner, bearer, authorization);
           throw new Error('Tu sesión venció. Ingresá nuevamente.');
         }
         throw new Error('El Worker no devolvió JSON válido');
       }
 
       if (res.status === 401) {
-        invalidateAuthSession();
+        invalidateOnlyMatchingSession(owner, bearer, authorization);
         throw new Error(data?.message || data?.error || 'Tu sesión venció. Ingresá nuevamente.');
       }
 
@@ -171,6 +180,7 @@
 
   window.adminApiGet = async function patchedAdminApiGet(path) {
     const bearer = getAuthBearer();
+    const owner = getUserToken();
     const res = await fetch(`${WORKER_URL}${path}`, {
       method: 'GET',
       headers: {
@@ -181,7 +191,7 @@
 
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
-      invalidateAuthSession();
+      invalidateOnlyMatchingSession(owner, bearer, bearer ? 'Bearer ' + bearer : '');
       throw new Error(data.error || data.message || 'Tu sesión venció. Ingresá nuevamente.');
     }
     if (!res.ok) throw new Error(data.error || data.message || `HTTP ${res.status}`);

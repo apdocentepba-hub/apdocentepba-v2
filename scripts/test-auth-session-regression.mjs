@@ -148,3 +148,33 @@ testIndexBustsAuthPatchCache();
 await testMisAlertasUsesSessionBearer();
 await test401ClearsSessionAndReturnsToLogin();
 console.log('auth session regression contract: OK');
+
+
+// Delayed 401 from an old request must not clear a newly authenticated session.
+async function testDelayed401Scope(source = patchSource) {
+  const check = async ({kind='worker', nextOwner=USER_ID, nextBearer=SESSION, authorization, malformed=false, cleared=false}) => {
+    const storage=makeStorage({apd_token_v2:USER_ID,apd_session_token_v1:SESSION});
+    let resolveResponse;let loginCount=0;
+    const fetch=()=>new Promise(resolve=>{resolveResponse=resolve;});
+    const window={workerFetchJson(){},obtenerToken:()=>storage.getItem('apd_token_v2'),borrarToken:()=>storage.removeItem('apd_token_v2'),mostrarSeccion:()=>loginCount++};
+    const document={readyState:'loading',addEventListener(){},getElementById(){return null;}};
+    vm.runInNewContext(source,{window,document,localStorage:storage,fetch,setTimeout,clearTimeout,console});
+    const pending=kind==='admin'?window.adminApiGet('/api/admin/users'):window.workerFetchJson('/api/telegram/status',authorization?{headers:{Authorization:authorization}}:{});
+    if(nextOwner)storage.setItem('apd_token_v2',nextOwner);else storage.removeItem('apd_token_v2');
+    if(nextBearer)storage.setItem('apd_session_token_v1',nextBearer);else storage.removeItem('apd_session_token_v1');
+    resolveResponse({status:401,ok:false,text:async()=>malformed?'invalid':'{"ok":false,"error":"401"}',json:async()=>({ok:false,error:'401'})});
+    await assert.rejects(()=>pending);
+    assert.equal(storage.getItem('apd_session_token_v1'),cleared?null:nextBearer);
+    assert.equal(storage.getItem('apd_token_v2'),cleared?null:nextOwner);
+    assert.equal(loginCount,cleared?1:0);
+  };
+  await check({cleared:true});
+  await check({cleared:true,malformed:true});
+  await check({nextBearer:'renewed-session'});
+  await check({nextOwner:'other-account',nextBearer:'other-session'});
+  await check({authorization:'Bearer another-session'});
+  await check({nextBearer:'renewed-session',malformed:true});
+  await check({kind:'admin',nextBearer:'renewed-session'});
+  await check({kind:'admin',cleared:true});
+}
+await testDelayed401Scope();
