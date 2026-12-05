@@ -7,6 +7,11 @@ export function telegramOfferIdentity(item,now){
  if(!/^[0-9]{1,24}$/.test(id)||copy!==id)return null;
  const value=raw.finoferta;
  if(typeof value!=='string'||!/^20\d\d-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/.test(value))return null;
+ const date=value.match(/^(20\d\d)-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:\.\d{1,3})?)?(Z|[+-]\d\d:\d\d)$/);
+ if(!date)return null;
+ const [,year,month,day,hour,minute,second='0',zone]=date;
+ const last=new Date(Date.UTC(+year,+month,0)).getUTCDate();
+ if(+month<1||+month>12||+day<1||+day>last||+hour>23||+minute>59||+second>59||zone!=='Z'&&(+zone.slice(1,3)>23||+zone.slice(4)>59))return null;
  if(!Number.isFinite(now)||!Number.isFinite(Date.parse(value))||Date.parse(value)<=now)return null;
  // Reject conflicting or malformed dates. No timezone guessing.
  if(item.finoferta!==value)return null;
@@ -18,7 +23,7 @@ export async function runTelegramAccountDelivery({userId,deps,now=()=>Date.now()
  if(!Number.isInteger(maxOffers)||maxOffers<1||maxOffers>5)throw Error('Invalid Telegram delivery limit');
  const authorized=async()=>{
   const access=await deps.access(userId);
-  if(access?.userId!==userId||access.active!==true||access.requested!==true||access.allowed!==true||!['FREE','TRIAL_14D','COMPLETO'].includes(access.planCode)||typeof access.chatId!=='string'||!/^[1-9][0-9]{0,15}$/.test(access.chatId)||typeof access.linkVersion!=='string'||!Number.isFinite(Date.parse(access.linkVersion)))return null;
+  if(access?.userId!==userId||access.active!==true||access.requested!==true||access.allowed!==true||!['FREE','TRIAL_14D','COMPLETO'].includes(access.planCode)||typeof access.chatId!=='string'||!/^[1-9][0-9]{0,15}$/.test(access.chatId)||typeof access.linkVersion!=='string'||!Number.isFinite(Date.parse(access.linkVersion))||typeof access.preferenceVersion!=='string'||!Number.isFinite(Date.parse(access.preferenceVersion)))return null;
   return access;
  };
  const initial=await authorized();
@@ -55,6 +60,7 @@ export async function runTelegramAccountDelivery({userId,deps,now=()=>Date.now()
    if(!finalAccess||finalAccess.chatId!==access.chatId||finalAccess.linkVersion!==access.linkVersion||finalAccess.planCode!==access.planCode||finalAccess.preferenceVersion!==access.preferenceVersion||telegramOfferIdentity(item,now())!==key){await deps.finish(userId,key,'suppressed');continue;}
    const lastFilter=await deps.filter(userId,[item]);
    if(!Array.isArray(lastFilter)||lastFilter.length!==1||lastFilter[0]!==item){await deps.finish(userId,key,'suppressed');continue;}
+   if(telegramOfferIdentity(item,now())!==key){await deps.finish(userId,key,'suppressed');continue;}
    const sent=await deps.send(finalAccess.chatId,text);
    if(sent?.ok!==true)throw Error('Unconfirmed provider result');
    await deps.finish(userId,key,'sent');result.sent++;
