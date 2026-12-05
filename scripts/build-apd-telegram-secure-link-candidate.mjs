@@ -1,4 +1,5 @@
 import {issueTelegramLink,consumeTelegramLink} from './apd-telegram-link-candidate.mjs';
+import {protectPrivateChannelResponse} from './apd-private-channel-response.mjs';
 
 export const TELEGRAM_LINK_CANDIDATE_ONLY=true;
 const secureUuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -6,7 +7,7 @@ const secureUuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f
 function corsHeaders() {
   return {
     'Access-Control-Allow-Origin':'*',
-    'Access-Control-Allow-Methods':'POST, OPTIONS',
+    'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers':'Authorization, Content-Type, X-Telegram-Bot-Api-Secret-Token'
   };
 }
@@ -54,38 +55,7 @@ async function verifyWhatsAppSignature(request,appSecret,crypto) {
   } catch { return {ok:false,status:503,reason:'signature_verification_unavailable'}; }
 }
 
-async function suppressLegacyTelegramLink(response) {
-  const body=await response.clone().json().catch(()=>null);
-  if(!body||typeof body!=='object'||Array.isArray(body))return response;
-  const safe={...body};
-  let changed=false;
-  if(Object.hasOwn(safe,'bot_link')) {
-    delete safe.bot_link;
-    safe.link_endpoint='/api/telegram/link';
-    changed=true;
-  }
-  if(safe.state&&typeof safe.state==='object'&&Object.hasOwn(safe.state,'bot_link')) {
-    safe.state={...safe.state};
-    delete safe.state.bot_link;
-    safe.state.link_endpoint='/api/telegram/link';
-    changed=true;
-  }
-  if(safe.telegram&&typeof safe.telegram==='object'&&Object.hasOwn(safe.telegram,'bot_link')) {
-    safe.telegram={...safe.telegram};delete safe.telegram.bot_link;safe.telegram.link_endpoint='/api/telegram/link';changed=true;
-  }
-  // Actual legacy save response is telegram_status, not telegram. Preserve WhatsApp links.
-  if(safe.telegram_status&&typeof safe.telegram_status==='object'&&Object.hasOwn(safe.telegram_status,'bot_link')) {
-    safe.telegram_status={...safe.telegram_status};delete safe.telegram_status.bot_link;safe.telegram_status.link_endpoint='/api/telegram/link';changed=true;
-  }
-  if(!changed)return response;
-  const headers=new Headers(response.headers);
-  headers.set('Cache-Control','private, no-store');
-  return new Response(JSON.stringify(safe),{
-    status:response.status,
-    statusText:response.statusText,
-    headers
-  });
-}
+const suppressLegacyTelegramLink=response=>protectPrivateChannelResponse(response,'telegram-payload');
 
 /**
  * Builds an isolated fetch adapter for a proposed Telegram integration.
@@ -114,7 +84,7 @@ export function buildApdTelegramSecureLinkCandidate({
         const auth=await authenticateStatusRequest(request,env,url,authenticate);
         if(auth.response)return auth.response;
         const baseResponse=await baseFetch(request,env,ctx);
-        return url.pathname==='/api/telegram/status'?await suppressLegacyTelegramLink(baseResponse):baseResponse;
+        return await protectPrivateChannelResponse(baseResponse,url.pathname==='/api/telegram/status'?'telegram-status':'whatsapp-status');
       }
 
       if(url.pathname==='/api/telegram/link') {
