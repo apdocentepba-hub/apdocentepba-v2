@@ -43,9 +43,9 @@ export function verifyCutover(candidate,assert){
 }
 
 test('two-plan policy from exact composed historical Worker',()=>{
- const base=composeReconciledV2(readFileSync('worker-live/worker_hotfix.js','utf8')).candidate;
- const result=stageChannelCatalogCutover(base);
- assert.equal(result.deployable,false);assert.equal(result.requiresLegacyMigration,true);
+ const result=composeReconciledV2(readFileSync('worker-live/worker_hotfix.js','utf8'));
+ assert.equal(result.approvedForDeploy,false);assert.equal(result.requiresLegacyMigration,true);
+ assert.equal(result.report.at(-1).name,'channel_catalog_cutover');
  assert.equal(verifyCutover(result.candidate,assert),66);
  assert.throws(()=>stageChannelCatalogCutover(result.candidate));
 });
