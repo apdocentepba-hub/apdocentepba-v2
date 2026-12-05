@@ -1,19 +1,19 @@
-name: APD DNS rollback permission preflight
+name: APD encrypted DNS rollback snapshot
 on:
   push:
     branches: ['audit/pages-access-20261205']
 permissions:
   contents: read
 jobs:
-  verify:
+  snapshot:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Read exact lab and DNS rollback capability
+      - name: Read and encrypt web routing snapshot before output
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: python3 dns_preflight.py
+        run: python3 snapshot_dns.py
