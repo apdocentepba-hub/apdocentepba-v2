@@ -5,6 +5,11 @@ export function apdScheduleAllowedAuditV1(resolved,id,active,now){
  const sub=resolved?.subscription,code=norm(sub?.plan_code),plan=norm(resolved?.plan?.code);
  if(active!==true||!sub||!['ACTIVE','AUTHORIZED','APPROVED'].includes(norm(sub.status)))return false;
  if(['COMPLETO','TRIAL_14D'].includes(code)){
+  if(sub.source==='manual_complete_indefinite'){
+   const start=sub.started_at;
+   return code==='COMPLETO'&&!!id&&sub.user_id===id&&plan===code&&norm(sub.status)==='ACTIVE'&&
+    sub.current_period_ends_at===null&&sub.trial_ends_at===null&&sub.mercadopago_preapproval_id===null&&Number.isFinite(now)&&typeof start==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(start)&&Number.isFinite(Date.parse(start))&&Date.parse(start)<=now;
+  }
   const end=code==='TRIAL_14D'?sub.trial_ends_at:sub.current_period_ends_at;
   const start=Date.parse(sub.started_at),expiry=Date.parse(end);
   return sub.user_id===id&&norm(sub.source)!==''&&norm(sub.source)!=='FALLBACK_FRONTEND'&&plan===code&&typeof sub.started_at==='string'&&typeof end==='string'&&Number.isFinite(now)&&Number.isFinite(start)&&Number.isFinite(expiry)&&start<=now&&now<expiry;
