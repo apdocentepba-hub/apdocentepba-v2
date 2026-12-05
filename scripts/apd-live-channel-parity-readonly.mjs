@@ -161,7 +161,9 @@ async function main(){
  const readiness=required.map(name=>{const b=bindings.get(name);return {name,present:!!b,type:b?.type||null,configured:b?.type==='plain_text'?typeof b.text==='string'&&b.text.trim().length>0:!!b};});
  const expectedCrons=['0 01 * * *','0 17 * * *','0 21 * * *','1-59/2 * * *'];
  const actualCrons=crons.map(c=>typeof c==='string'?c:c.cron).sort();
- assert.deepEqual(actualCrons,expectedCrons.sort(),'Cron inventory changed');
+ const cronMatch=JSON.stringify(actualCrons)===JSON.stringify(expectedCrons.sort());
+ console.log('APD_RELEASE_PREFLIGHT '+JSON.stringify({missing:readiness.filter(b=>!b.configured).map(b=>b.name),bindingCount:data.bindings.length,cronCount:crons.length,cronMatch,cronShape:crons.map(c=>typeof c==='string'?'string':Object.keys(c).sort()),telegramAutoFlag:bindings.has('APD_TELEGRAM_AUTO_ENABLED')}));
+ assert.ok(cronMatch,'Cron inventory changed');
  const config=readFileSync('wrangler.toml','utf8');
  assert.ok(config.includes('PRODUCTION_SOURCE_GUARD_V1')&&config.includes('keep_vars = true')&&config.includes('main = "worker-live/worker_hotfix.js"')&&!/\n\s*\[vars\]/.test(config),'Unsafe staging config');
  const stageConfig=config.replace('main = "worker-live/worker_hotfix.js"','main = "worker-stage.mjs"');
