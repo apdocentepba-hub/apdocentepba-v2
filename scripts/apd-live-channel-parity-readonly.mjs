@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {prepareLiveChannelCandidate,verifyLiveChannelGates} from './apd-live-channel-cutover-candidate.mjs';
 import {stageScheduleEntitlementAudit} from './apd-schedule-entitlement-audit-stage.mjs';
+import {stageScheduleBellRoute} from './apd-schedule-bell-route-stage.mjs';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(process.env.GITHUB_REPOSITORY,'apdocentepba-hub/apdocentepba-v2');
@@ -52,6 +53,14 @@ async function main(){
   scheduleResults.push({mode,sha256:sha(next.candidate),routes:routes(next.candidate).length,channelAssertions:76,approvedForDeploy:false});
  }
  console.log('APD_LIVE_SCHEDULE_ENTITLEMENT '+JSON.stringify(scheduleResults));
+ const bellResults=[];
+ for(const [mode,src] of [['compatibility',prepared.compatibilityCandidate],['strict',prepared.strictCandidate]]){
+  const next=stageScheduleBellRoute(stageScheduleEntitlementAudit(src).candidate);
+  verifyTrialCandidateSyntax(next.candidate);
+  assert.equal(verifyLiveChannelGates(next.candidate,{strict:mode==='strict'}),76);
+  bellResults.push({mode,sha256:sha(next.candidate),syntax:'PASS',channelAssertions:76,approvedForDeploy:false});
+ }
+ console.log('APD_LIVE_BELL_ROUTE '+JSON.stringify(bellResults));
  assert.equal(await current(),version,'Concurrent deployment');
  console.log('APD_LIVE_PARITY '+JSON.stringify({version,bytes:bytes.length,sha256:sha(bytes),candidateSha256:sha(candidate),bindingCount:data.bindings?.length,cronCount:crons.length,features,funcs,sourceExport:false,writes:0}));
 }
