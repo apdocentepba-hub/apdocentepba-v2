@@ -53,6 +53,40 @@ async function main(){
  verifyTrialCandidateSyntax(coreWhatsApp.candidate);
  assert.equal(verifyLiveChannelGates(coreWhatsApp.candidate,{strict:false}),76);
  const coreBoundary=await verifyWhatsAppCoreRelease(coreWhatsApp.candidate);
+ // Promotion preflight only. No deployment endpoint POST, no secret values in logs.
+ const stagedId='f4666caa-a27c-4bcb-8481-4b207c53affe';
+ const rollbackId='8dd0369a-b6bc-4924-952c-d82ceeb05af1';
+ assert.equal(version,rollbackId,'Production changed since staging');
+ const versionRoot=root+'workers/'+worker+'/versions';
+ const staged=await get(versionRoot+'/'+stagedId+'?include=modules');
+ assert.equal(staged.id,stagedId);
+ assert.equal(staged.modules?.length,1);
+ assert.equal(staged.main_module,data.main_module);
+ assert.equal(sha(Buffer.from(staged.modules[0].content_base64,'base64')),sha(coreWhatsApp.candidate));
+ assert.equal(sha(coreWhatsApp.candidate),'89b833d54413ce19e10e9081a084c7332f6c555b4d8840872e3a6a9e0675c433');
+ const bindingNames=xs=>xs.map(b=>b.name+':'+b.type).sort();
+ assert.deepEqual(bindingNames(staged.bindings),[...bindingNames(data.bindings),'WHATSAPP_APP_SECRET:secret_text'].sort());
+ for(const old of data.bindings){
+  const next=staged.bindings.find(b=>b.name===old.name);
+  if(old.type==='plain_text')assert.ok(old.text===next.text,'Plain binding drift');
+  if(old.type==='kv_namespace')assert.ok((old.namespace_id||old.id)===(next.namespace_id||next.id),'KV binding drift');
+ }
+ for(const k of ['compatibility_date','compatibility_flags','limits','placement','usage_model'])assert.ok(JSON.stringify(staged[k]??null)===JSON.stringify(data[k]??null),'Runtime drift');
+ const list=await get(versionRoot+'?per_page=50');
+ const available=Array.isArray(list)?list:list?.versions;
+ assert.ok(available?.some(v=>v.id===stagedId)&&available?.some(v=>v.id===rollbackId),'Rollback or candidate absent from recent versions');
+ assert.equal(await current(),rollbackId,'Concurrent deployment');
+ assert.ok(staged.urls?.length>0);
+ for(const raw of staged.urls){
+  const u=new URL(raw);
+  assert.ok(u.protocol==='https:'&&u.hostname.endsWith('-'+worker+'.apdocentepba.workers.dev')&&!u.username&&!u.password&&!u.port);
+  const probe=await fetch(new URL('/api/version',u),{redirect:'error',signal:AbortSignal.timeout(15000)});
+  assert.equal(probe.status,403);
+  assert.equal((await probe.json()).error,'version_url_disabled');
+ }
+ assert.equal(await current(),rollbackId);
+ // Exact future deployment/rollback bodies for operator review; no force flag.
+ console.log('APD_WA_PROMOTION_PREFLIGHT '+JSON.stringify({candidate:stagedId,rollback:rollbackId,hash:'PASS',bindings:staged.bindings.length,versionUrlGuard:'PASS',bothVersionsAvailable:true,productionTrafficChanged:false,approvedForPromotion:false,promotion:{strategy:'percentage',versions:[{version_id:stagedId,percentage:100}]},rollbackRequest:{strategy:'percentage',versions:[{version_id:rollbackId,percentage:100}]}}));
  // Positive HMAC integration: use a real candidate, synthetic credentials and a no-recipient event.
  // No network, no provider sends, no production state. The body must remain readable after verification.
  const marker='export {apdCoreReleaseWorkerV1 as default};';
