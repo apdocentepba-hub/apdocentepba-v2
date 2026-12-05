@@ -1,30 +1,19 @@
-name: APD authorized custom domain cutover (rollback guarded)
+name: APD independent rollback attestation (read only)
 on:
   push:
     branches: ['audit/pages-access-20261205']
 permissions:
   contents: read
-concurrency:
-  group: apd-authorized-dns-cutover
-  cancel-in-progress: false
 jobs:
-  cutover:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 3
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          path: audit
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: main
-          persist-credentials: false
-          path: source
-      - name: Guard against concurrent changes on main
-        run: test "$(git -C source rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
-      - name: Execute authorized DNS cutover with rollback on failure
+      - name: Verify DNS fingerprint, candidate associations and CAA without writes
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: python3 -u audit/cutover.py
+        run: python3 verify_rollback.py
