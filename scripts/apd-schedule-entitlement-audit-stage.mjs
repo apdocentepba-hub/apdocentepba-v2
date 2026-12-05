@@ -36,7 +36,9 @@ export function stageScheduleEntitlementAudit(source){
  const reviewed=fn.includes(old)?old:(matches.length===1?matches[0][0]:null);
  assert.ok(reviewed&&source.split(reviewed).length===2,'Unknown schedule entitlement');
  const prefix=apdScheduleAllowedAuditV1.toString()+'\n';
- const candidate=prefix+source.replace(reviewed,replacement);
- assert.equal(candidate.slice(prefix.length).replace(replacement,reviewed),source);
+ const legacyMessage='Disponible con Insigne activo',newMessage='Disponible con Completo o la prueba vigente de 14 días';
+ assert.equal(source.split(legacyMessage).length,2,'Legacy schedule copy drift');
+ const candidate=prefix+source.replace(reviewed,replacement).replace(legacyMessage,newMessage);
+ assert.equal(candidate.slice(prefix.length).replace(replacement,reviewed).replace(newMessage,legacyMessage),source);
  return {candidate,unrelatedBytesPreserved:true,deployable:false};
 }
