@@ -159,7 +159,7 @@ async function main(){
  assert.ok(Array.isArray(data.bindings)&&new Set(data.bindings.map(x=>x.name)).size===data.bindings.length,'Binding inventory invalid');
  const bindings=new Map(data.bindings.map(x=>[x.name,x]));
  const readiness=required.map(name=>{const b=bindings.get(name);return {name,present:!!b,type:b?.type||null,configured:b?.type==='plain_text'?typeof b.text==='string'&&b.text.trim().length>0:!!b};});
- const expectedCrons=['0 01 * * *','0 17 * * *','0 21 * * *','1-59/2 * * *'];
+ const expectedCrons=['0 01 * * *','0 17 * * *','0 21 * * *','1-59/2 * * * *'];
  const actualCrons=crons.map(c=>typeof c==='string'?c:c.cron).sort();
  const cronMatch=JSON.stringify(actualCrons)===JSON.stringify(expectedCrons.sort());
  console.log('APD_RELEASE_PREFLIGHT '+JSON.stringify({missing:readiness.filter(b=>!b.configured).map(b=>b.name),bindingCount:data.bindings.length,cronCount:crons.length,cronMatch,actualCrons,cronShape:crons.map(c=>typeof c==='string'?'string':Object.keys(c).sort()),telegramAutoFlag:bindings.has('APD_TELEGRAM_AUTO_ENABLED')}));
