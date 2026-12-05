@@ -31,6 +31,14 @@ export function prepareLiveChannelCandidate(source){
  assert.equal(reverse,original,'Unrelated changes');
  source=channelAllowedFromResolved.toString().replace('function channelAllowedFromResolved(','function apdChannelAllowedAuditV1(')+'\n'+source;
  const sweep=stageWhatsAppSweepEntitlement(source);
+ const anchors=[
+ ['free'," if(code==='FREE')return free('free');"],
+ ['paid_trial_courtesy','  const paid=[],trial=[],courtesy=[];'],
+ ['result_complete','   if(result.complete){'],
+ ['courtesy_guard','  if(courtesy.length>1)'],
+ ['interval_start',"  if(intervalStart(sub,now)!=='started')return false;"]
+ ];
+ console.log('APD_INDEFINITE_ANCHORS '+JSON.stringify(anchors.map(([name,needle])=>({name,count:sweep.candidate.split(needle).length-1}))));
  const indefinite=stageCommercialIndefiniteAccess(sweep.candidate);
  const strict=stageChannelCatalogCutover(indefinite.candidate);
  // Preserve every static route dispatch and require native parser success.
