@@ -1,28 +1,30 @@
-name: APD final read-only promotion preflight
+name: APD authorized custom domain cutover (rollback guarded)
 on:
   push:
     branches: ['audit/pages-access-20261205']
 permissions:
   contents: read
+concurrency:
+  group: apd-authorized-dns-cutover
+  cancel-in-progress: false
 jobs:
-  verify:
+  cutover:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Check candidate and DNS without modifying either
+          path: audit
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: false
+          path: source
+      - name: Guard against concurrent changes on main
+        run: test "$(git -C source rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
+      - name: Execute authorized DNS cutover with rollback on failure
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: python3 preflight_release.py
-      - name: Check only availability of previously documented preview fixture credentials
-        env:
-          QA_A: ${{ secrets.APD_SCHEDULE_QA_A_ID != '' && secrets.APD_SCHEDULE_QA_A_TOKEN != '' }}
-          QA_B: ${{ secrets.APD_SCHEDULE_QA_B_ID != '' && secrets.APD_SCHEDULE_QA_B_TOKEN != '' }}
-        shell: bash
-        run: |
-          printf 'Previously documented preview fixture A configured: %s\n' "$QA_A"
-          printf 'Previously documented preview fixture B configured: %s\n' "$QA_B"
-          echo 'Preview credentials not retrieved or used against production'
+        run: python3 -u audit/cutover.py
