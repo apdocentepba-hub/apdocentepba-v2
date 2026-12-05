@@ -18,6 +18,8 @@ import {stageWhatsAppSweepEntitlement} from './apd-whatsapp-sweep-entitlement-st
 import {stageComposedWhatsAppCopy} from './apd-composed-whatsapp-copy-stage.mjs';
 import {stageCommercialIndefiniteAccess} from './apd-commercial-indefinite-stage.mjs';
 import {stageTelegramVerifiedAuthority} from './apd-telegram-verified-authority-stage.mjs';
+import {stageEmailSourceCompleteness} from './apd-email-source-completeness-stage.mjs';
+import {stageEmailFreshIdentity} from './apd-email-fresh-identity-stage.mjs';
 import {renderReconciledChannelEntrypoint} from './apd-reconciled-channel-entrypoint.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const snapshot='335a62e1ab6127cf50b38000845766c7d7d5e2c314e2e002e996e41ace146a9c';
@@ -34,7 +36,9 @@ const stages=[
  ['whatsapp_sweep',stageWhatsAppSweepEntitlement,'7fd7dcb611aa582ceb7e4a5098d44ed65a69ecfc53ceb5f242ce2d02feadc825'],
  ['whatsapp_inbound_copy',stageComposedWhatsAppCopy,'02dd281f8ea3d39293b532530896e3bbee092f74042a45ccc8460ccd0edcb65a'],
  ['indefinite',stageCommercialIndefiniteAccess,'bdb4e87e9ca96255ced1b7cef700f3aa447d7416fd6dada6f757d339d83579e9'],
- ['telegram_authority',stageTelegramVerifiedAuthority,'ed5d9bdb272596067a67984f4bfe5f81ef2d1827caf29aedd28adc2a015ba4d2']
+ ['telegram_authority',stageTelegramVerifiedAuthority,'ed5d9bdb272596067a67984f4bfe5f81ef2d1827caf29aedd28adc2a015ba4d2'],
+ ['email_source_completeness',stageEmailSourceCompleteness,'48c224ddf8c0069f39ed04ecc28087bb7688b674620ffb837703bc7114ba5149'],
+ ['email_fresh_identity',stageEmailFreshIdentity,'dade0479ec98ae3c1430c51c8b7c2df2a82d0c4b140cb0708cf22097a1ac2911']
 ];
 export function composeReconciledV2(source){
  assert.equal(sha(source),snapshot,'Only exact historical snapshot is approved');
