@@ -1,6 +1,6 @@
 // Offline candidate entrypoint renderer: refuses any source except the reviewed exact composition.
 import {createHash} from 'node:crypto';
-export const RECONCILED_CHANNEL_SOURCE_SHA256='dade0479ec98ae3c1430c51c8b7c2df2a82d0c4b140cb0708cf22097a1ac2911';
+export const RECONCILED_CHANNEL_SOURCE_SHA256='caf681c13209ddf3079b0dc2626b95fa3e81dcbbb3906cbdba875632121025f3';
 export function renderReconciledChannelEntrypoint(candidate){
  if(typeof candidate!=='string'||createHash('sha256').update(candidate).digest('hex')!==RECONCILED_CHANNEL_SOURCE_SHA256)throw Error('Unverified channel base');
  return [
