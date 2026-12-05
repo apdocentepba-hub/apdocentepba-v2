@@ -18,6 +18,11 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/compose-reconciled-v2.mjs --snapshot-only
+      - name: Check availability of signing secret without exposing its value
+        env:
+          WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+        run: node -e 'console.log("APD_SIGNING_SECRET_AVAILABILITY "+JSON.stringify({whatsapp:!!process.env.WHATSAPP_APP_SECRET?.trim(),meta:!!process.env.META_APP_SECRET?.trim()}))'
       - name: Read Cloudflare version and compare channel functions without export
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
