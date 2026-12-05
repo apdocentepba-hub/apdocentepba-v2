@@ -1,0 +1,25 @@
+name: APD V2 live channel parity (read only)
+on:
+  push:
+    branches: ['lab/chatgpt-v2-reconciliation-20261204']
+    paths: ['.github/workflows/apd-v2-live-channel-parity.yml','scripts/apd-live-channel-parity-readonly.mjs']
+permissions:
+  contents: read
+jobs:
+  read-only:
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.ref == 'refs/heads/lab/chatgpt-v2-reconciliation-20261204'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/compose-reconciled-v2.mjs --snapshot-only
+      - name: Read Cloudflare version and compare channel functions without export
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/apd-live-channel-parity-readonly.mjs
