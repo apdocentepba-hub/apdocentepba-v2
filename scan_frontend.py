@@ -2,7 +2,7 @@ import pathlib,re,sys,json,base64,hashlib
 root=pathlib.Path(sys.argv[1])
 files=sorted(p for p in root.rglob('*') if p.is_file())
 assert len(files)==150, 'Unexpected static package count'
-manifest='\n'.join(str(p.relative_to(root)) for p in files)
+manifest='\n'.join(sorted(str(p.relative_to(root)) for p in files))
 assert hashlib.sha256(manifest.encode()).hexdigest()=='0d6acf8f7929098083c368a5b1527f7b6d18f62f41dfa52de6fa3dab0cfec5eb', 'Manifest differs'
 # High-signal rules, never output matched values.
 patterns={
