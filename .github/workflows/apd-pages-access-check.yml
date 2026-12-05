@@ -1,19 +1,34 @@
-name: APD independent rollback attestation (read only)
+name: APD authorized WWW-only migration with validation diagnostics
 on:
   push:
     branches: ['audit/pages-access-20261205']
+    paths:
+      - '.github/workflows/apd-pages-access-check.yml'
+      - 'cutover_www.py'
 permissions:
   contents: read
+concurrency:
+  group: apd-authorized-dns-cutover
+  cancel-in-progress: false
 jobs:
-  verify:
+  www:
+    if: github.event.head_commit.message == 'release: retry only WWW with bounded certificate validation and rollback'
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify DNS fingerprint, candidate associations and CAA without writes
+          path: audit
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          persist-credentials: false
+          path: source
+      - name: Require audited main snapshot
+        run: test "$(git -C source rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
+      - name: Migrate only WWW, verify, or restore original routing
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: python3 verify_rollback.py
+        run: python3 -u audit/cutover_www.py
