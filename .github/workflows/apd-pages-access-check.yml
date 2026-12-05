@@ -1,4 +1,4 @@
-name: APD laboratory independent static verification
+name: APD browser and excluded files lab checks
 on:
   push:
     branches: ['audit/pages-access-20261205']
@@ -6,7 +6,7 @@ permissions: {}
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     steps:
       - name: Fetch immutable public source and isolated builder
         shell: bash
@@ -34,3 +34,15 @@ jobs:
         run: |
           set -euo pipefail
           python3 "$RUNNER_TEMP/apd-audit/verify_delivery.py" "$RUNNER_TEMP/apd-public"
+      - name: Install pinned browser runner without secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/apd-browser"
+          npm install --prefix "$RUNNER_TEMP/apd-browser" --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/apd-browser/node_modules/.bin/playwright" install chromium
+      - name: Test desktop and mobile with all backend requests blocked
+        shell: bash
+        run: |
+          set -euo pipefail
+          NODE_PATH="$RUNNER_TEMP/apd-browser/node_modules" node "$RUNNER_TEMP/apd-audit/browser_check.cjs" "$RUNNER_TEMP/apd-public"
