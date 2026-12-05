@@ -462,7 +462,7 @@ export function createWeeklyScheduleForm({onChanged,accountClient=null,accountRe
   save.disabled=value||!!accountClient&&(initialLoad||!accountClient.peek());
   for(const row of clockFields){row.start.disabled=value;row.end.disabled=value;}
   if(clockSave)clockSave.disabled=value||!accountClient?.peekClocks()||!savedGridMatches();
-  if(reload&&clockBusy)reload.disabled=value;
+  if(reload)reload.disabled=value;
  };
  let reload;
  if(accountClient){
@@ -484,7 +484,7 @@ export function createWeeklyScheduleForm({onChanged,accountClient=null,accountRe
      status.textContent='Todavía no hay horarios guardados en tu cuenta. Guardá tu selección para sincronizarla.';
     }
     initialLoad=false;
-    await recoverExactClocks();
+    await recoverExactClocks();if(exact&&isCurrent())onChanged?.();
    }catch(error){if(isCurrent())status.textContent=String(error.message||'No se pudo recuperar la cuenta');}
    finally{if(isCurrent()){busy=false;reload.disabled=false;setBusy(false);}}
   }
