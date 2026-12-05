@@ -169,6 +169,13 @@ async function main(){
  const stageConfig=config.replace('main = "worker-live/worker_hotfix.js"','main = "worker-stage.mjs"');
  const configHash=sha(stageConfig);
  console.log('APD_RELEASE_READINESS '+JSON.stringify({activeVersion:version,candidates:clockResults.map(({mode,sha256})=>({mode,sha256})),configHash,bindings:readiness,crons:actualCrons,missing:readiness.filter(b=>!b.configured).map(b=>b.name),telegramAutoFlag:bindings.has('APD_TELEGRAM_AUTO_ENABLED'),trafficChanges:0,stageUploaded:false,approvedForDeploy:false}));
+ // Version URLs can access the same database and providers. Inspect, never modify routing here.
+ let preview={known:false,enabled:null};
+ try{
+  const subdomain=await get(root+'scripts/'+worker+'/subdomain');
+  if(typeof subdomain?.previews_enabled==='boolean')preview={known:true,enabled:subdomain.previews_enabled,workersDevEnabled:subdomain.enabled===true};
+ }catch{}
+ console.log('APD_VERSION_URL_PREFLIGHT '+JSON.stringify(preview));
  assert.equal(await current(),version,'Concurrent deployment');
  console.log('APD_LIVE_PARITY '+JSON.stringify({version,bytes:bytes.length,sha256:sha(bytes),candidateSha256:sha(candidate),bindingCount:data.bindings?.length,cronCount:crons.length,features,funcs,sourceExport:false,writes:0}));
 }
