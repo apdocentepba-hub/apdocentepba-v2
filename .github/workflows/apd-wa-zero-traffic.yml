@@ -1,0 +1,30 @@
+name: APD WhatsApp core one-shot zero-traffic staging
+on:
+  push:
+    branches: ['lab/chatgpt-v2-reconciliation-20261204']
+    paths: ['docs/lab-reports/apd-wa-zero-traffic-request.json']
+permissions:
+  contents: read
+concurrency:
+  group: apd-wa-zero-traffic
+  cancel-in-progress: false
+jobs:
+  upload-only:
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.ref == 'refs/heads/lab/chatgpt-v2-reconciliation-20261204'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check syntax
+        run: node --check scripts/apd-wa-zero-traffic-upload.mjs
+      - name: Upload only the reviewed version, no production traffic
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}
+        run: node scripts/apd-wa-zero-traffic-upload.mjs
