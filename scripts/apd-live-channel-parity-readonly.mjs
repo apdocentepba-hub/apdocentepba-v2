@@ -78,6 +78,16 @@ async function main(){
   ['provider','await enviarMailBrevo(']
  ];
  console.log('APD_LEGACY_EMAIL_ANCHORS '+JSON.stringify({exists:legacyEmailStart>=0&&legacyEmailEnd>legacyEmailStart,anchors:inspectedAnchors.map(([name,needle])=>({name,count:legacyEmail.split(needle).length-1}))}));
+ const reviewedSinks=['enviarMailBrevo','sendTelegramText','sendTelegramLongText','sendWhatsAppTemplate','sendPendingEmailDigests','runEmailAlertsQueueSweep','sendEmailAlertForUser','sendWhatsAppAlertForUser'];
+ const scopeNames=[...live.matchAll(/^(?:async )?function ([A-Za-z0-9_]+)\(/gm)].map(m=>m[1]);
+ const knownScopes=new Set(['apdSendExpiryNoticeOnce','sendInitialAlertsDigestIfNeeded','runEmailAlertsSweep','sendPendingEmailDigests','handleTestMail','sendTelegramLongText','handleTelegramWebhook','handleWhatsAppTestSend','sendWhatsAppAlertForUser','handleAdminVerificarCasoV2','runEmailAlertsQueueSweep','runWhatsAppAlertsSweep','sendEmailAlertForUser','handleWhatsAppWebhook','handleTestDigest']);
+ const callInventory=Object.fromEntries(reviewedSinks.map(name=>[name,{known:[],other:0}]));
+ let scope='';
+ for(const line of live.split('\n')){
+  const m=line.match(/^(?:async )?function (\w+)\(/);if(m)scope=m[1];
+  for(const name of reviewedSinks)if(!m&&line.includes(name+'(')){const entry=callInventory[name];if(knownScopes.has(scope)){if(!entry.known.includes(scope))entry.known.push(scope);}else entry.other++;}
+ }
+ console.log('APD_DELIVERY_SINK_INVENTORY '+JSON.stringify({functionCount:scopeNames.length,calls:callInventory}));
  const deliveries=[];
  for(const [mode,src] of [['compatibility',prepared.compatibilityCandidate],['strict',prepared.strictCandidate]]){
   const base=stageScheduleBellRoute(stageScheduleEntitlementAudit(src).candidate).candidate;
