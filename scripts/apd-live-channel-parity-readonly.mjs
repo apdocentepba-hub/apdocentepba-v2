@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {prepareLiveChannelCandidate,verifyLiveChannelGates} from './apd-live-channel-cutover-candidate.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(process.env.GITHUB_REPOSITORY,'apdocentepba-hub/apdocentepba-v2');
 const token=process.env.CLOUDFLARE_API_TOKEN;
@@ -34,6 +35,9 @@ async function main(){
  const schedules=await get(root+'scripts/'+worker+'/schedules');
  const crons=Array.isArray(schedules)?schedules:schedules?.schedules||schedules?.crons;
  assert.ok(Array.isArray(crons),'Schedule metadata unavailable');
+ const prepared=prepareLiveChannelCandidate(live);
+ const assertions=verifyLiveChannelGates(prepared.strictCandidate);
+ console.log('APD_LIVE_CHANNEL_CANDIDATE '+JSON.stringify({...prepared.report,assertions,writes:0}));
  assert.equal(await current(),version,'Concurrent deployment');
  console.log('APD_LIVE_PARITY '+JSON.stringify({version,bytes:bytes.length,sha256:sha(bytes),candidateSha256:sha(candidate),bindingCount:data.bindings?.length,cronCount:crons.length,features,funcs,sourceExport:false,writes:0}));
 }
