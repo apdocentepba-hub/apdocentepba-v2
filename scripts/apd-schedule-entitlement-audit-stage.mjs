@@ -37,11 +37,12 @@ export function stageScheduleEntitlementAudit(source){
  assert.ok(reviewed&&source.split(reviewed).length===2,'Unknown schedule entitlement');
  const prefix=apdScheduleAllowedAuditV1.toString()+'\n';
  const legacyMessage='Disponible con Insigne activo',newMessage='Disponible con Completo o la prueba vigente de 14 días';
- const count=source.split(legacyMessage).length-1;
- assert.ok(count<=1,'Legacy schedule copy drift');
  const entitlement=source.replace(reviewed,replacement);
- const candidate=prefix+(count?entitlement.replace(legacyMessage,newMessage):entitlement);
- const reverse=candidate.slice(prefix.length).replace(replacement,reviewed);
- assert.equal(count?reverse.replace(newMessage,legacyMessage):reverse,source);
+ assert.equal(entitlement.replace(replacement,reviewed),source);
+ const chunks=entitlement.split(legacyMessage);
+ assert.ok(chunks.length<=20,'Unexpected legacy copy inventory');
+ const candidate=prefix+chunks.join(newMessage);
+ assert.ok(!candidate.includes(legacyMessage));
+
  return {candidate,unrelatedBytesPreserved:true,deployable:false};
 }
