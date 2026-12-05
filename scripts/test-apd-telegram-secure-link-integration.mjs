@@ -51,7 +51,7 @@ function fixture(baseFetchOverride) {
   };
   const baseCalls=[];
   const candidate=buildApdTelegramSecureLinkCandidate({
-    baseFetch:baseFetchOverride||(async(request)=>{baseCalls.push(request.url);return new Response('delegated',{status:new URL(request.url).pathname==='/api/telegram/webhook'?200:202});}),
+    baseFetch:baseFetchOverride||(async(request)=>{baseCalls.push(request.url);const path=new URL(request.url).pathname;if(path==='/api/telegram/status'||path==='/api/whatsapp/status')return new Response(JSON.stringify({ok:true,connected:false,allowed_by_plan:true}),{status:202,headers:{'Content-Type':'application/json'}});return new Response('delegated',{status:path==='/api/telegram/webhook'?200:202});}),
     authenticate:async(request)=>request.headers.get('Authorization')==='Bearer fixture-session'?user:null,
     rpc,
     getTelegramStatus:async()=>({status:200,body:{allowed_by_plan:true,user_id:USER}}),
@@ -317,5 +317,15 @@ test('actual Worker status does not expose legacy UUID deep links',async()=>{
     assert.ok(syntheticRequests.every(url=>url.startsWith('https://offline.supabase.invalid/')));
   } finally {
     globalThis.fetch=originalFetch;
+  }
+});
+
+
+test('authenticated private status rejects invalid upstream content without exposing it',async()=>{
+  const f=fixture(async()=>new Response('invalid fixture',{status:200,headers:{'Cache-Control':'public'}}));
+  for(const channel of ['telegram','whatsapp']){
+    const r=await f.candidate.fetch(new Request('https://api.fixture.invalid/api/'+channel+'/status',{headers:{Authorization:'Bearer fixture-session'}}));
+    assert.equal(r.status,502);assert.equal(r.headers.get('Cache-Control'),'private, no-store');
+    assert.deepEqual(await r.json(),{ok:false,error:'channel_status_unavailable'});
   }
 });
