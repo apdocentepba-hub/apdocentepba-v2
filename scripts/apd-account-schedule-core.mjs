@@ -19,7 +19,7 @@ export async function accountScheduleRequest(request, deps){
  try{
   const owner=await deps.authenticate(request);
   if(!owner?.id)return reply(401,{ok:false,message:'No autenticado'});
-  // GET permitted for own saved data even after plan expiry; only active Insigne can change nonempty data.
+  // GET permitted for own saved data even after plan expiry; only a verified eligible plan can change nonempty data.
   if(request.method==='GET'){
    return reply(200,{ok:true,schedule:validateScheduleRow(await deps.read(owner.id))});
   }
@@ -31,7 +31,7 @@ export async function accountScheduleRequest(request, deps){
    clean=validateScheduleWrite(JSON.parse(raw));
   }catch{return reply(400,{ok:false,message:'Módulos o revisión inválidos'});}
   // Empty selection is a privacy-preserving erase and can never enable a premium feature.
-  if(clean.modules.length&&!(await deps.entitled(owner.id)))return reply(403,{ok:false,message:'Disponible con Insigne activo'});
+  if(clean.modules.length&&!(await deps.entitled(owner.id)))return reply(403,{ok:false,message:'Disponible con Completo o la prueba vigente de 14 días'});
   const saved=await deps.compareAndSet(owner.id,clean);
   if(saved===null)return reply(409,{ok:false,message:'Los horarios cambiaron en otro dispositivo. Volvé a cargar antes de guardar.'});
   const checked=validateScheduleRow(saved);
