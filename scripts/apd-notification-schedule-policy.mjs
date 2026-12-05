@@ -1,6 +1,7 @@
 // Pure automatic delivery decision. Existing feed freshness, PID and plan gates remain mandatory.
 import {parseOfferWeeklySegments,schedulesEquivalent} from './apd-mi-jornada-comparador.mjs';
 import {validateModuleSchedule} from './apd-account-schedule-core.mjs';
+import {confirmedExactModuleClocks,exactClockConflict} from './apd-exact-module-clocks.mjs';
 export function evaluateScheduleDelivery({preferenceVerified,enabled,schedule,entitled,offer}){
  if(preferenceVerified!==true||typeof enabled!=='boolean')return {allow:false,reason:'preference_unverified'};
  if(!enabled)return {allow:true,reason:'filter_disabled'};
@@ -13,9 +14,9 @@ export function evaluateScheduleDelivery({preferenceVerified,enabled,schedule,en
  if(first&&second&&schedulesEquivalent(first,second)!==true)return {allow:false,reason:'offer_schedule_conflict'};
  const blocks=parseOfferWeeklySegments(first||second);
  if(!blocks?.length)return {allow:false,reason:'offer_schedule_unverified'};
- // Persistent workload currently stores module identifiers, not verified clock intervals.
- // No fabricated morning or afternoon boundaries in unattended notification delivery.
- const occupiedDays=new Set(modules.map(x=>Number(x[3])));
- if(blocks.some(b=>b.days.some(d=>occupiedDays.has(d))))return {allow:false,reason:'occupied_day_clock_unverified'};
- return {allow:true,reason:'no_declared_occupied_day'};
+ let clocks;
+ try{clocks=confirmedExactModuleClocks(schedule);}catch{return {allow:false,reason:'schedule_unverified'};}
+ const status=exactClockConflict(blocks,modules,clocks);
+ if(status!=='no_overlap')return {allow:false,reason:status};
+ return {allow:true,reason:'no_overlap_declared'};
 }
