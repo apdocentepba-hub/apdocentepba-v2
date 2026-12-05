@@ -2,7 +2,7 @@ name: APD V2 live channel parity (read only)
 on:
   push:
     branches: ['lab/chatgpt-v2-reconciliation-20261204']
-    paths: ['.github/workflows/apd-v2-live-channel-parity.yml','scripts/apd-live-channel-parity-readonly.mjs','scripts/apd-live-channel-cutover-candidate.mjs']
+    paths: ['.github/workflows/apd-v2-live-channel-parity.yml','scripts/apd-live-channel-parity-readonly.mjs','scripts/apd-live-channel-cutover-candidate.mjs','scripts/apd-automatic-schedule-delivery-stage.mjs','scripts/apd-schedule-bell-route-stage.mjs','scripts/apd-notification-schedule-policy.mjs']
 permissions:
   contents: read
 jobs:
