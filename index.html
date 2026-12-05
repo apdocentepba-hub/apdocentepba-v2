@@ -406,9 +406,16 @@ document.addEventListener('DOMContentLoaded',function(){
     if(!isCurrent())return;
     const host=document.getElementById('apd-schedule-bell-controls');
     if(!host)return;
-    const client=createScheduleBellClient({base:API_URL,fetcher:(url,options)=>window.fetch(url,options),getToken:()=>isCurrent()?bearer:null});
-    bellView=createScheduleBellView({host,client,isCurrent,canEnable:()=>hasInsignePlannerAccess(planActual)&&!!accountScheduleClient?.peek()?.modules?.length});
-    void bellView.reload();
+    host.replaceChildren();
+    const views=[];
+    for(const [channel,label] of [['email','Correo electrónico'],['telegram','Telegram'],['whatsapp','WhatsApp']]){
+     const area=document.createElement('div');host.appendChild(area);
+     const scoped=createScheduleBellClient({base:API_URL,channel,fetcher:(url,options)=>window.fetch(url,options),getToken:()=>isCurrent()?bearer:null});
+     const view=createScheduleBellView({host:area,client:scoped,isCurrent,label,canEnable:()=>hasInsignePlannerAccess(planActual)&&!!accountScheduleClient?.peek()?.modules?.length&&(channel!=='whatsapp'||['COMPLETO','TRIAL_14D'].includes(String(planActual?.subscription?.plan_code||'').toUpperCase()))});
+     views.push(view);void view.reload();
+    }
+    host.hidden=false;
+    bellView={refresh:()=>views.forEach(v=>v.refresh()),dispose:()=>{views.forEach(v=>v.dispose());host.hidden=true;host.replaceChildren();}};
    }).catch(()=>{if(epoch===bellEpoch)bellLoading=false;});
   }
   const recoveryCurrent=()=>dashboardLoadedOwner===owner&&obtenerToken()===owner&&readBearer()===bearer&&planActual?.access_active===true;
