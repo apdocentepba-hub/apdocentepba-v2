@@ -255,7 +255,7 @@
           <div class="panel-card span-4"><div class="card-lbl-row"><span class="card-lbl">🛠️ Backfill provincial</span><div class="mini-group"><button id="btn-provincia-step" class="mini-btn" type="button">Procesar lote</button><button id="btn-provincia-reset" class="mini-btn" type="button">Reset</button></div></div><div id="panel-backfill-provincia"><p class="ph">Cargando...</p></div></div>
           <div class="panel-card span-12"><div class="card-lbl-row"><span class="card-lbl">📍 Radar provincial</span><button id="btn-refresh-provincia" class="mini-btn" type="button">Refrescar radar</button></div><p class="prefs-hint">Este bloque resume movimiento provincial real para ayudarte a evaluar otros distritos, materias y estados.</p><div id="panel-radar-provincia"><p class="ph">Cargando...</p></div></div>
           <div class="panel-card span-12" id="panel-listados-pid-card"><div class="card-lbl-row"><span class="card-lbl">🪪 Listados / PID</span></div><p class="prefs-hint">Consultá puntaje de ingreso a la docencia por DNI, listado y año desde una pantalla separada y estable.</p><div style="display:flex;gap:10px;flex-wrap:wrap;"><a class="btn btn-primary" href="./pid.html">Abrir consulta PID</a></div></div>
-          <div class="panel-card span-8"><div class="card-lbl-row"><span class="card-lbl">🔔 Alertas APD activas</span><span id="alertas-badge" class="badge-num hidden"></span></div><div id="apd-alert-schedule-controls" hidden></div><div id="panel-alertas"><p class="ph">Cargando...</p></div><div id="apd-comparador-panel" role="region" class="apd-comparator-panel" aria-label="Comparador de ofertas" hidden></div></div>
+          <div class="panel-card span-8"><div class="card-lbl-row"><span class="card-lbl">🔔 Alertas APD activas</span><span id="alertas-badge" class="badge-num hidden"></span></div><div id="apd-alert-schedule-controls" hidden></div><div id="apd-schedule-bell-controls" hidden></div><div id="panel-alertas"><p class="ph">Cargando...</p></div><div id="apd-comparador-panel" role="region" class="apd-comparator-panel" aria-label="Comparador de ofertas" hidden></div></div>
           <div id="apd-career-tools-card" class="panel-card span-12" hidden><div id="apd-career-tools-host" role="region" class="apd-comparator-panel" aria-label="Gestión de cargos" hidden></div><div id="apd-perfil-carrera" role="region" aria-label="Mi carrera docente" hidden></div><div id="apd-personal-history" role="region" aria-label="Historial de oportunidades" hidden></div></div>
           <div class="panel-card span-4"><div class="card-lbl">📋 Historial</div><div id="panel-historial"><p class="ph">Cargando...</p></div></div>
         </div>
@@ -319,6 +319,12 @@ document.addEventListener('DOMContentLoaded',function(){
  // Release gate: enable only after authenticated QA and Worker promotion.
  const accountScheduleReleaseEnabled=true;
  let accountScheduleClient=null,scheduleLoading=false;
+ // Separate release gate: never expose a delivery control until every delivery path is integrated.
+ const accountScheduleBellReleaseEnabled=false;
+ let bellView=null,bellLoading=false,bellEpoch=0;
+ const resetBell=()=>{bellEpoch++;bellLoading=false;bellView?.dispose();bellView=null;};
+ document.getElementById('btn-logout')?.addEventListener('click',resetBell,true);
+ window.addEventListener('pagehide',resetBell);
  // Candidate recovery is isolated from the paid planner, no additional bearer client.
  const accountScheduleRecoveryEnabled=true;
  let recoveryCoordinator=null,recoveryLoading=false,recoveryEpoch=0;
@@ -344,7 +350,7 @@ document.addEventListener('DOMContentLoaded',function(){
   const bearer=readBearer();
   if(owner!==previousOwner||bearer!==previousBearer){
    previousOwner=owner;previousBearer=bearer;
-   resetRecovery();resetCareer();accountScheduleClient=null;
+   resetBell();resetRecovery();resetCareer();accountScheduleClient=null;
    accountFavoriteClient?.reset();accountFavoriteClient=null;
    accountDiaryClient?.reset();accountDiaryClient=null;
    try{window.APD_comparatorReset?.();window.APD_offerSchoolMapReset?.();}catch(_){}
@@ -352,7 +358,7 @@ document.addEventListener('DOMContentLoaded',function(){
   const allowed=!!owner&&!!bearer&&typeof obtenerToken==='function'&&obtenerToken()===owner&&
    typeof planActual!=='undefined'&&planActual?.access_active===true;
   if(!allowed){
-   resetRecovery();resetCareer();accountScheduleClient=null;
+   resetBell();resetRecovery();resetCareer();accountScheduleClient=null;
    accountFavoriteClient?.reset();accountFavoriteClient=null;
    accountDiaryClient?.reset();accountDiaryClient=null;
    try{window.APD_comparatorReset?.();window.APD_offerSchoolMapReset?.();}catch(_){}
@@ -390,6 +396,20 @@ document.addEventListener('DOMContentLoaded',function(){
     accountDiaryClient=createApplicationDiaryClient({base:API_URL,getToken});
     sync();
    }).catch(()=>{diaryLoading=false;});
+  }
+  if(accountScheduleBellReleaseEnabled&&!bellView&&!bellLoading){
+   const epoch=bellEpoch;bellLoading=true;
+   Promise.all([import('./scripts/apd-schedule-bell-client.mjs?v=20261204-bell1'),import('./scripts/apd-schedule-bell-view.mjs?v=20261204-bell1'),import('./scripts/apd-insigne-planner-entitlement.mjs?v=20261204-indefinite1')]).then(([{createScheduleBellClient},{createScheduleBellView},{hasInsignePlannerAccess}])=>{
+    if(epoch!==bellEpoch)return;
+    bellLoading=false;
+    const isCurrent=()=>epoch===bellEpoch&&dashboardLoadedOwner===owner&&obtenerToken()===owner&&readBearer()===bearer&&planActual?.access_active===true;
+    if(!isCurrent())return;
+    const host=document.getElementById('apd-schedule-bell-controls');
+    if(!host)return;
+    const client=createScheduleBellClient({base:API_URL,fetcher:(url,options)=>window.fetch(url,options),getToken:()=>isCurrent()?bearer:null});
+    bellView=createScheduleBellView({host,client,isCurrent,canEnable:()=>hasInsignePlannerAccess(planActual)&&!!accountScheduleClient?.peek()?.modules?.length});
+    void bellView.reload();
+   }).catch(()=>{if(epoch===bellEpoch)bellLoading=false;});
   }
   const recoveryCurrent=()=>dashboardLoadedOwner===owner&&obtenerToken()===owner&&readBearer()===bearer&&planActual?.access_active===true;
   if(accountScheduleRecoveryEnabled&&accountScheduleClient&&recoveryCurrent()){
@@ -443,7 +463,7 @@ document.addEventListener('DOMContentLoaded',function(){
  };
  const observer=new MutationObserver(sync);
  observer.observe(panel,{childList:true,subtree:false});
- window.addEventListener('APD_accountScheduleUpdated',()=>{if(accountCareerReleaseEnabled)sync();});
+ window.addEventListener('APD_accountScheduleUpdated',()=>{bellView?.refresh();if(accountCareerReleaseEnabled)sync();});
  sync();
 });
 </script>
