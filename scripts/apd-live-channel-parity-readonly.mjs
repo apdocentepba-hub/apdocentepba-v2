@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {stageWhatsAppCoreRelease,verifyWhatsAppCoreRelease} from './apd-whatsapp-core-release-stage.mjs';
 import {prepareLiveChannelCandidate,verifyLiveChannelGates} from './apd-live-channel-cutover-candidate.mjs';
 import {stageScheduleEntitlementAudit} from './apd-schedule-entitlement-audit-stage.mjs';
 import {stageScheduleBellRoute} from './apd-schedule-bell-route-stage.mjs';
@@ -48,6 +49,12 @@ async function main(){
  try{prepared=prepareLiveChannelCandidate(live);}catch(e){const m=String(e?.message||'');const match=m.match(/^(?:Function inventory |Function boundary |Anchor )([A-Za-z_][A-Za-z0-9_]{0,80})/);const known=['Live source changed','Unexpected existing gate','Unrelated changes','Route dispatch drift','Indefinite policy anchor drift','Already staged','Channel cutover anchor drift','Apply indefinite policy first','Verified entitlement required','WhatsApp copy must already be reconciled']; console.error('APD_CANDIDATE_DIAGNOSTIC '+JSON.stringify({name:e?.name==='AssertionError'?'AssertionError':'Error',anchor:match?match[0]:known.find(k=>m.startsWith(k))||'other',code:e?.code==='ERR_ASSERTION'?'ERR_ASSERTION':'unknown',location:String(e?.stack||'').match(/(?:apd-live-channel-cutover-candidate|apd-commercial-indefinite-stage|apd-channel-catalog-cutover-stage|apd-whatsapp-sweep-entitlement-stage)\.mjs:\d+:\d+/)?.[0]||'unknown'}));throw e;}
  const assertions=verifyLiveChannelGates(prepared.strictCandidate);
  console.log('APD_LIVE_CHANNEL_CANDIDATE '+JSON.stringify({...prepared.report,assertions,writes:0}));
+ const coreWhatsApp=stageWhatsAppCoreRelease(prepared.compatibilityCandidate);
+ verifyTrialCandidateSyntax(coreWhatsApp.candidate);
+ assert.equal(verifyLiveChannelGates(coreWhatsApp.candidate,{strict:false}),76);
+ const coreBoundary=await verifyWhatsAppCoreRelease(coreWhatsApp.candidate);
+ console.log('APD_WHATSAPP_CORE_RELEASE '+JSON.stringify({sha256:sha(coreWhatsApp.candidate),baseVersion:version,assertions:76,boundary:coreBoundary,approvedForDeploy:false,uploaded:false}));
+
  const scheduleResults=[];
  for(const [mode,src] of [['compatibility',prepared.compatibilityCandidate],['strict',prepared.strictCandidate]]){
   const next=stageScheduleEntitlementAudit(src);
