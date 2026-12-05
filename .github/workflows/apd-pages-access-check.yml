@@ -1,4 +1,4 @@
-name: APD classify production and candidate differences
+name: APD release candidate and offline auth regression
 on:
   push:
     branches: ['audit/pages-access-20261205']
@@ -7,25 +7,40 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
-      - name: Checkout audit branch using repository-scoped read token
+      - name: Checkout audit branch
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ github.sha }}
           path: audit
           persist-credentials: false
-      - name: Checkout pinned application using same private-compatible method
+      - name: Checkout pinned application
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: 97ca357b6a810f93b06e4079e4edce5b2dd494bb
           path: source
           persist-credentials: false
-      - name: Build and verify known release package without deploying
+      - name: Construct candidate without publishing
         shell: bash
         run: |
           set -euo pipefail
           test "$(git -C source rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
           python3 audit/validate_frontend.py source "$RUNNER_TEMP/apd-public"
           python3 audit/scan_frontend.py "$RUNNER_TEMP/apd-public"
-          python3 audit/classify_diff.py "$RUNNER_TEMP/apd-public"
+          python3 audit/prepare_candidate.py "$RUNNER_TEMP/apd-public"
+      - name: Run existing offline frontend and Worker regression suites
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+          node --version
+          node --check app_v2.js
+          node --check worker-live/worker_hotfix.js
+          node scripts/test-auth-session-regression.mjs
+          node scripts/test-worker-session-required.mjs
+          node scripts/test-account-security-contract.mjs
+          node --test scripts/test-authenticated-dashboard-security.mjs
+          node --test scripts/test-apd-account-schedule-authenticated.mjs
+          node scripts/test-mercadopago-status-mapping.mjs
+          echo 'Offline authenticated and payment contracts: PASS'
