@@ -88,6 +88,11 @@ async function main(){
   for(const name of reviewedSinks)if(!m&&line.includes(name+'(')){const entry=callInventory[name];if(knownScopes.has(scope)){if(!entry.known.includes(scope))entry.known.push(scope);}else entry.other++;}
  }
  console.log('APD_DELIVERY_SINK_INVENTORY '+JSON.stringify({functionCount:scopeNames.length,calls:callInventory}));
+ const anchorChecks=[
+ ['sendInitialAlertsDigestIfNeeded',['const items =','const items = Array.isArray(alertData?.resultados)','const items = Array.isArray(alertData?.resultados) ? alertData.resultados : [];','const items = Array.isArray(alertData?.alertas)','const alerts = await enrichAlertsForRichChannels','if (!items.length)','const MAX_VISIBLE = 5;']],
+ ['runEmailAlertsQueueSweep',['const allItems =','const allItems = Array.isArray(alertData?.resultados) ? alertData.resultados : [];','if (!allItems.length)','const sortedLatest = allItems.slice()']]
+ ];
+ console.log('APD_DELIVERY_ADDITIONAL_ANCHORS '+JSON.stringify(anchorChecks.map(([name,needles])=>{const start=live.indexOf('async function '+name+'('),end=live.indexOf('\n__name('+name+',',start);const fn=live.slice(start,end);return {name,anchors:needles.map((needle,i)=>({i,count:fn.split(needle).length-1}))};})));
  const deliveries=[];
  for(const [mode,src] of [['compatibility',prepared.compatibilityCandidate],['strict',prepared.strictCandidate]]){
   const base=stageScheduleBellRoute(stageScheduleEntitlementAudit(src).candidate).candidate;
