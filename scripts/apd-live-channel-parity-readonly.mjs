@@ -62,6 +62,22 @@ async function main(){
   bellResults.push({mode,sha256:sha(next.candidate),syntax:'PASS',channelAssertions:76,approvedForDeploy:false});
  }
  console.log('APD_LIVE_BELL_ROUTE '+JSON.stringify(bellResults));
+ const legacyEmailStart=live.indexOf('async function sendPendingEmailDigests('),legacyEmailEnd=live.indexOf('\n__name(sendPendingEmailDigests,',legacyEmailStart);
+ const legacyEmail=live.slice(legacyEmailStart,legacyEmailEnd);
+ const inspectedAnchors=[
+  ['rows_read','const rows = await supabaseSelect('],
+  ['rows_guard','if (!Array.isArray(rows) || !rows.length) continue;'],
+  ['nuevas_rows','const nuevas = rows.filter('],
+  ['nuevas_active','const nuevas = rows.filter((x) => x && x.is_active !== false).sort'],
+  ['nuevas_simple','const nuevas = rows.slice('],
+  ['nuevas_declaration','const nuevas ='],
+  ['map','nuevas.map('],
+  ['html','buildTop5NuevasHtml(alerts, user)'],
+  ['blocked','return await runEmailAlertsSweep('],
+  ['stored','loadStoredEmailAlerts('],
+  ['provider','await enviarMailBrevo(']
+ ];
+ console.log('APD_LEGACY_EMAIL_ANCHORS '+JSON.stringify({exists:legacyEmailStart>=0&&legacyEmailEnd>legacyEmailStart,anchors:inspectedAnchors.map(([name,needle])=>({name,count:legacyEmail.split(needle).length-1}))}));
  const deliveries=[];
  for(const [mode,src] of [['compatibility',prepared.compatibilityCandidate],['strict',prepared.strictCandidate]]){
   const base=stageScheduleBellRoute(stageScheduleEntitlementAudit(src).candidate).candidate;
