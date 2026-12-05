@@ -1,16 +1,13 @@
-name: APD verify dedicated token with resource-level read checks
+name: APD legacy GitHub Pages dependency inventory
 on:
   push:
     branches: ['audit/pages-access-20261205']
 permissions:
   contents: read
-concurrency:
-  group: apd-pages-ci-rehearsal
-  cancel-in-progress: false
 jobs:
-  rehearsal:
+  inventory:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -18,28 +15,8 @@ jobs:
           path: audit
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 97ca357b6a810f93b06e4079e4edce5b2dd494bb
+          ref: c72824813f5af64d1bd655f36959f801ba1fc607
           persist-credentials: false
           path: source
-      - name: Package and security gate
-        run: |
-          set -euo pipefail
-          python3 audit/validate_frontend.py source "$RUNNER_TEMP/apd-public"
-          python3 audit/scan_frontend.py "$RUNNER_TEMP/apd-public"
-          python3 audit/prepare_candidate.py "$RUNNER_TEMP/apd-public"
-          npm install --prefix "$RUNNER_TEMP/apd-cli" --no-audit --no-fund --ignore-scripts wrangler@4.20.3
-      - name: Publish to isolated preview only and check production identity
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_TOKEN }}
-          MIGRATION_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 audit/verify_scope.py
-          python3 audit/guard.py before "$RUNNER_TEMP/baseline.json"
-          (cd "$RUNNER_TEMP" && "$RUNNER_TEMP/apd-cli/node_modules/.bin/wrangler" pages deploy "$RUNNER_TEMP/apd-public" --project-name=apd-static-lab-20261205 --branch=ci-smoke)
-          python3 audit/guard.py after "$RUNNER_TEMP/baseline.json"
-      - name: Verify published preview content without credentials
-        run: python3 audit/verify_preview.py "$RUNNER_TEMP/apd-public" https://ci-smoke.apd-static-lab-20261205.pages.dev
+      - name: Find legacy URL references without printing source content
+        run: python3 -u audit/legacy.py source
