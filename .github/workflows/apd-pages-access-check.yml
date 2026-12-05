@@ -1,19 +1,19 @@
-name: APD pre-change Worker baseline (read only)
+name: APD verify canonical payment return and Worker preservation
 on:
   push:
     branches: ['audit/pages-access-20261205']
 permissions:
   contents: read
 jobs:
-  baseline:
+  verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Record active version and preservation checks
+      - name: Verify return URL, other binding metadata, cron and backend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: python3 -u baseline.py
+        run: python3 -u verify.py
