@@ -14,7 +14,7 @@ export function stageAutomaticScheduleDelivery(source){
  const policy=read('apd-notification-schedule-policy.mjs');
  const p=policy.indexOf('export function evaluateScheduleDelivery(');
  assert.ok(p>=0,'Policy drift');
- const pure=[parser.slice(a,b),parser.slice(c,d),schedule.slice(e,f),policy.slice(p)].join('\n').replace(/^export /gm,'');
+ const pure=[parser.slice(a,b),parser.slice(c,d),schedule.slice(e,f),read('apd-exact-module-clocks.mjs'),policy.slice(p)].join('\n').replace(/^export /gm,'');
  const helper='const apdFilterAutomaticScheduleV1=(()=>{\n'+pure+'\n'+
   'return async function(env,userId,items,channel){\n'+
   ' if(!userId||!Array.isArray(items))throw Error("Invalid delivery inputs");\n'+
@@ -26,7 +26,7 @@ export function stageAutomaticScheduleDelivery(source){
   ' if(!pref.enabled)return items;\n'+
   ' const resolved=await resolverPlanUsuario(env,userId);\n'+
   ' const entitled=apdScheduleAllowedAuditV1(resolved,userId,isPlanActivo(resolved),Date.now());\n'+
-  ' const rows=await supabaseSelect(env,"user_module_schedule?user_id=eq."+encodeURIComponent(userId)+"&select=modules,revision&limit=2");\n'+
+  ' const rows=await supabaseSelect(env,"user_module_schedule?user_id=eq."+encodeURIComponent(userId)+"&select=modules,revision,clock_intervals,clock_revision&limit=2");\n'+
   ' if(!Array.isArray(rows)||rows.length!==1)return [];\n'+
   ' return items.filter(item=>evaluateScheduleDelivery({preferenceVerified:true,enabled:true,schedule:rows[0],entitled,offer:item?.offer_payload||item}).allow);\n'+
   '};})();\n';
