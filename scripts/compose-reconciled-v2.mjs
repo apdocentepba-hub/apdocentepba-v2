@@ -20,6 +20,7 @@ import {stageCommercialIndefiniteAccess} from './apd-commercial-indefinite-stage
 import {stageTelegramVerifiedAuthority} from './apd-telegram-verified-authority-stage.mjs';
 import {stageEmailSourceCompleteness} from './apd-email-source-completeness-stage.mjs';
 import {stageEmailFreshIdentity} from './apd-email-fresh-identity-stage.mjs';
+import {stageChannelCatalogCutover} from './apd-channel-catalog-cutover-stage.mjs';
 import {renderReconciledChannelEntrypoint} from './apd-reconciled-channel-entrypoint.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const snapshot='335a62e1ab6127cf50b38000845766c7d7d5e2c314e2e002e996e41ace146a9c';
@@ -38,7 +39,8 @@ const stages=[
  ['indefinite',stageCommercialIndefiniteAccess,'bdb4e87e9ca96255ced1b7cef700f3aa447d7416fd6dada6f757d339d83579e9'],
  ['telegram_authority',stageTelegramVerifiedAuthority,'ed5d9bdb272596067a67984f4bfe5f81ef2d1827caf29aedd28adc2a015ba4d2'],
  ['email_source_completeness',stageEmailSourceCompleteness,'48c224ddf8c0069f39ed04ecc28087bb7688b674620ffb837703bc7114ba5149'],
- ['email_fresh_identity',stageEmailFreshIdentity,'dade0479ec98ae3c1430c51c8b7c2df2a82d0c4b140cb0708cf22097a1ac2911']
+ ['email_fresh_identity',stageEmailFreshIdentity,'dade0479ec98ae3c1430c51c8b7c2df2a82d0c4b140cb0708cf22097a1ac2911'],
+ ['channel_catalog_cutover',stageChannelCatalogCutover,'caf681c13209ddf3079b0dc2626b95fa3e81dcbbb3906cbdba875632121025f3']
 ];
 export function composeReconciledV2(source){
  assert.equal(sha(source),snapshot,'Only exact historical snapshot is approved');
@@ -56,7 +58,7 @@ export function composeReconciledV2(source){
  assert.equal(before.size,45);assert.equal(after.size,46);
  assert.deepEqual(after.get('/account/logout'),['API_URL_PREFIX3:*:apdCoreLogoutV1']);
  after.delete('/account/logout');assert.deepEqual([...after],[...before]);
- return {candidate,sourceSha256:snapshot,candidateSha256:sha(candidate),report,approvedForDeploy:false,sourceMode:'historical_snapshot',productionWrites:0};
+ return {candidate,sourceSha256:snapshot,candidateSha256:sha(candidate),report,approvedForDeploy:false,requiresLegacyMigration:true,sourceMode:'historical_snapshot',productionWrites:0};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
