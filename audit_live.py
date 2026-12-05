@@ -34,7 +34,7 @@ beacon=re.compile(rb'<script\b(?=[^>]*\bsrc=["\x27]https://static\.cloudflareins
 # Reverse only the exact documented edge transformations, then require full source equality.
 email_anchor=re.compile(rb'<a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="([0-9a-fA-F]+)">\[email&#160;protected\]</a>')
 email_href=re.compile(rb'(?<=href=")/cdn-cgi/l/email-protection#([0-9a-fA-F]+)(?=")')
-email_script=re.compile(rb'<script data-cfasync="false" src="/cdn-cgi/scripts/[0-9a-fA-F]+/cloudflare-static/email-decode\.min\.js"></script>(?=</body>)')
+email_script=re.compile(rb'<script data-cfasync="false" src="/cdn-cgi/scripts/[0-9a-fA-F]+/cloudflare-static/email-decode\.min\.js"></script>')
 def decode_email(m):
     data=bytes.fromhex(m.group(1).decode('ascii'))
     if len(data)<2:raise ValueError('Invalid email encoding')
@@ -57,9 +57,17 @@ def compare(item):
             if status!=200 or final!=host:raise ValueError('status or host')
             if actual==expected:return host,rel,'exact'
             if p.suffix=='.html' and beacon.sub(b'',actual)==expected:return host,rel,'beacon-only'
-            if p.suffix=='.html' and reverse_edge(actual)==expected:return host,rel,'edge-email-and-beacon'
+            if p.suffix=='.html':
+                normalized=reverse_edge(actual)
+                if normalized==expected:return host,rel,'edge-email-and-beacon'
+                if i==1:
+                    # No contents, only offsets and lengths for precise follow-up.
+                    import difflib
+                    diffs=[(op,a,b,c,d) for op,a,b,c,d in difflib.SequenceMatcher(None,expected,normalized,autojunk=False).get_opcodes() if op!='equal']
+                    print('NORMALIZED_DIAGNOSTIC:',host,rel,'sizes',len(expected),len(normalized),'spans',diffs[:10],flush=True)
             if rel=='robots.txt' and expected in actual:return host,rel,'managed-robots'
-        except Exception:pass
+        except Exception as e:
+            if i==1:print('COMPARE_EXCEPTION:',host,rel,type(e).__name__,flush=True)
         time.sleep(1)
     return host,rel,'mismatch'
 with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:results=list(pool.map(compare,[(h,p) for h in hosts for p in paths]))

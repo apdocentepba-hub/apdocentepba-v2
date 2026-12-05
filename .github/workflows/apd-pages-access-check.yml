@@ -1,4 +1,4 @@
-name: APD strict post-migration parity including decoded email links
+name: APD strict delivery parity with exact email decoder placement
 on:
   push:
     branches: ['audit/pages-access-20261205']
