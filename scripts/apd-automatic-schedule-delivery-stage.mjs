@@ -50,5 +50,5 @@ export function stageAutomaticScheduleDelivery(source){
  within('runEmailAlertsQueueSweep','const allItems = Array.isArray(alertData?.resultados) ? alertData.resultados : [];','const allItems = await apdFilterAutomaticScheduleV1(env,userId,Array.isArray(alertData?.resultados) ? alertData.resultados : []).catch(()=>[]);');
  let reversed=source;for(const entry of [...edits].reverse())reversed=reversed.replace(entry.patched,()=>entry.block);
  assert.equal(reversed,original,'Unrelated changes');
- return {candidate:helper+source,changed:edits.map(x=>x.name),approvedForDeploy:false};
+ return {candidate:helper+source,changed:[...new Set(edits.map(x=>x.name==='initialDigestCounts'?'sendInitialAlertsDigestIfNeeded':x.name))],approvedForDeploy:false};
 }
