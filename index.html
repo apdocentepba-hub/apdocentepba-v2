@@ -321,6 +321,7 @@ document.addEventListener('DOMContentLoaded',function(){
  let accountScheduleClient=null,scheduleLoading=false;
  // Separate release gate: never expose a delivery control until every delivery path is integrated.
  const accountScheduleBellReleaseEnabled=false;
+ const accountExactClockReleaseEnabled=false;
  let bellView=null,bellLoading=false,bellEpoch=0;
  const resetBell=()=>{bellEpoch++;bellLoading=false;bellView?.dispose();bellView=null;};
  document.getElementById('btn-logout')?.addEventListener('click',resetBell,true);
@@ -367,10 +368,10 @@ document.addEventListener('DOMContentLoaded',function(){
   }
   if(accountScheduleReleaseEnabled&&!accountScheduleClient&&!scheduleLoading){
    scheduleLoading=true;
-   import('./scripts/apd-account-schedule-client.mjs?v=20261124-account-sync1').then(({createScheduleClient})=>{
+   import('./scripts/apd-account-schedule-client.mjs?v=20261205-exact1').then(({createScheduleClient})=>{
     scheduleLoading=false;
     if(dashboardLoadedOwner!==owner||obtenerToken()!==owner||readBearer()!==bearer||planActual?.access_active!==true){sync();return;}
-    accountScheduleClient=createScheduleClient({
+    accountScheduleClient=createScheduleClient({exactClocks:accountExactClockReleaseEnabled,
      base:API_URL,fetcher:(url,options)=>window.fetch(url,options),
      getToken:()=>dashboardLoadedOwner===owner&&obtenerToken()===owner&&readBearer()===bearer&&planActual?.access_active===true?bearer:null
     });
@@ -463,7 +464,7 @@ document.addEventListener('DOMContentLoaded',function(){
    catch(_){comparison.hidden=true;}
   }else if((offers.length||document.getElementById('apd-perfil-horarios')||accountDiaryClient)&&!loading){
    loading=true;
-   import('./apd_comparador_panel.mjs?v=20261204-schedule-consistent1')
+   import('./apd_comparador_panel.mjs?v=20261205-exact1')
     .then(()=>{loading=false;sync();if(offers.length)window.APD_setAlertScheduleFilter?.(false);})
     .catch(()=>{loading=false;comparison.hidden=true;});
   }
