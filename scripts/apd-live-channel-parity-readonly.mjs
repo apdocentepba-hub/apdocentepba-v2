@@ -53,6 +53,32 @@ async function main(){
  verifyTrialCandidateSyntax(coreWhatsApp.candidate);
  assert.equal(verifyLiveChannelGates(coreWhatsApp.candidate,{strict:false}),76);
  const coreBoundary=await verifyWhatsAppCoreRelease(coreWhatsApp.candidate);
+ // Positive HMAC integration: use a real candidate, synthetic credentials and a no-recipient event.
+ // No network, no provider sends, no production state. The body must remain readable after verification.
+ const marker='export {apdCoreReleaseWorkerV1 as default};';
+ assert.equal(coreWhatsApp.candidate.split(marker).length,2);
+ const coreWorker=new Function(coreWhatsApp.candidate.replace(marker,'return apdCoreReleaseWorkerV1;'))();
+ const fixtureSecret='offline-hmac-fixture-not-a-real-credential';
+ const fixtureEnv=Object.freeze({WHATSAPP_APP_SECRET:fixtureSecret,WHATSAPP_ACCESS_TOKEN:'fixture',WHATSAPP_PHONE_NUMBER_ID:'fixture'});
+ const payload=JSON.stringify({object:'whatsapp_business_account',entry:[{changes:[{field:'messages',value:{messages:[{type:'text',text:{body:'ALERTAS'}}]}}]}]});
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(fixtureSecret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const signature='sha256='+Buffer.from(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(payload))).toString('hex');
+ let blockedCalls=0;
+ const previousFetch=globalThis.fetch;
+ globalThis.fetch=async()=>{blockedCalls++;throw Error('Fixture network forbidden');};
+ try{
+  const send=(body,sig)=>coreWorker.fetch(new Request('https://ancient-wildflower-cd37.apdocentepba.workers.dev/api/whatsapp/webhook',{method:'POST',headers:{'Content-Type':'application/json','X-Hub-Signature-256':sig},body}),fixtureEnv,{waitUntil(){throw Error('Unexpected background job');}});
+  const valid=await send(payload,signature);
+  assert.equal(valid.status,200);
+  const result=await valid.json();
+  assert.equal(result.ok,true);assert.equal(result.handled,1);assert.equal(result.delivered,0);
+  assert.equal(result.results?.[0]?.reason,'missing_from');
+  const modified=await send(payload+' ',signature);
+  assert.equal(modified.status,401);
+  assert.equal((await modified.json()).error,'invalid_signature');
+  assert.equal(blockedCalls,0);
+  console.log('APD_WA_SIGNED_POST_OFFLINE '+JSON.stringify({validSignature:'PASS',bodyPreserved:'PASS',tamperRejected:'PASS',network:0,delivered:0,productionWrites:0}));
+ }finally{globalThis.fetch=previousFetch;}
  console.log('APD_WHATSAPP_CORE_RELEASE '+JSON.stringify({sha256:sha(coreWhatsApp.candidate),baseVersion:version,assertions:76,boundary:coreBoundary,approvedForDeploy:false,uploaded:false}));
 
  const scheduleResults=[];
