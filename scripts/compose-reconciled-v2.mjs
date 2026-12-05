@@ -17,6 +17,8 @@ import {stageEmailRefreshGuard} from './apd-core-email-refresh-guard.mjs';
 import {stageWhatsAppSweepEntitlement} from './apd-whatsapp-sweep-entitlement-stage.mjs';
 import {stageComposedWhatsAppCopy} from './apd-composed-whatsapp-copy-stage.mjs';
 import {stageCommercialIndefiniteAccess} from './apd-commercial-indefinite-stage.mjs';
+import {stageTelegramVerifiedAuthority} from './apd-telegram-verified-authority-stage.mjs';
+import {renderReconciledChannelEntrypoint} from './apd-reconciled-channel-entrypoint.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const snapshot='335a62e1ab6127cf50b38000845766c7d7d5e2c314e2e002e996e41ace146a9c';
 const stages=[
@@ -31,7 +33,8 @@ const stages=[
  ['email_refresh_guard',stageEmailRefreshGuard,'b0f5c554af3550c08adf4e0849424867dddf9db40604ec19525f6247e69f2158'],
  ['whatsapp_sweep',stageWhatsAppSweepEntitlement,'7fd7dcb611aa582ceb7e4a5098d44ed65a69ecfc53ceb5f242ce2d02feadc825'],
  ['whatsapp_inbound_copy',stageComposedWhatsAppCopy,'02dd281f8ea3d39293b532530896e3bbee092f74042a45ccc8460ccd0edcb65a'],
- ['indefinite',stageCommercialIndefiniteAccess,'bdb4e87e9ca96255ced1b7cef700f3aa447d7416fd6dada6f757d339d83579e9']
+ ['indefinite',stageCommercialIndefiniteAccess,'bdb4e87e9ca96255ced1b7cef700f3aa447d7416fd6dada6f757d339d83579e9'],
+ ['telegram_authority',stageTelegramVerifiedAuthority,'ed5d9bdb272596067a67984f4bfe5f81ef2d1827caf29aedd28adc2a015ba4d2']
 ];
 export function composeReconciledV2(source){
  assert.equal(sha(source),snapshot,'Only exact historical snapshot is approved');
@@ -57,7 +60,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const {candidate,...report}=composeReconciledV2(readFileSync('worker-live/worker_hotfix.js','utf8'));
   mkdirSync('tmp/apd-reconciled-v2',{recursive:true});
   writeFileSync('tmp/apd-reconciled-v2/worker_hotfix.mjs',candidate,{mode:0o600});
-  writeFileSync('tmp/apd-reconciled-v2/report.json',JSON.stringify(report,null,2));
+  const entrypoint=renderReconciledChannelEntrypoint(candidate);
+  verifyTrialCandidateSyntax(entrypoint);
+  writeFileSync('tmp/apd-reconciled-v2/channel-entrypoint.mjs',entrypoint,{mode:0o600});
+  writeFileSync('tmp/apd-reconciled-v2/report.json',JSON.stringify({...report,entrypoint:'tmp/apd-reconciled-v2/channel-entrypoint.mjs',wrapperIncluded:true},null,2));
   console.log('APD_RECONCILED_V2 '+JSON.stringify(report));
  }catch(e){console.error('APD_RECONCILED_V2_BLOCKED (sanitized): '+String(e?.message||'error').slice(0,200));process.exitCode=1;}
 }

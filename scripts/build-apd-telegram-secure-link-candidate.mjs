@@ -73,6 +73,10 @@ async function suppressLegacyTelegramLink(response) {
   if(safe.telegram&&typeof safe.telegram==='object'&&Object.hasOwn(safe.telegram,'bot_link')) {
     safe.telegram={...safe.telegram};delete safe.telegram.bot_link;safe.telegram.link_endpoint='/api/telegram/link';changed=true;
   }
+  // Actual legacy save response is telegram_status, not telegram. Preserve WhatsApp links.
+  if(safe.telegram_status&&typeof safe.telegram_status==='object'&&Object.hasOwn(safe.telegram_status,'bot_link')) {
+    safe.telegram_status={...safe.telegram_status};delete safe.telegram_status.bot_link;safe.telegram_status.link_endpoint='/api/telegram/link';changed=true;
+  }
   if(!changed)return response;
   const headers=new Headers(response.headers);
   headers.set('Cache-Control','private, no-store');
