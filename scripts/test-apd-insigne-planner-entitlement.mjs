@@ -76,3 +76,23 @@ test('new plan schedule presentation matches server for shared verified plan fie
  }
  // Ownership is a server-only check; never treat UI state as authorization.
 });
+
+test('indefinite Completo schedule grant matches server and rejects malformed grants',()=>{
+ const now=Date.parse('2026-12-04T12:00:00Z');
+ const subscription={user_id:'fixture-user',plan_code:'COMPLETO',status:'ACTIVE',source:'manual_complete_indefinite',started_at:'2026-12-03T12:00:00Z',current_period_ends_at:null,trial_ends_at:null,mercadopago_preapproval_id:null};
+ const snapshot={ok:true,access_active:true,plan:{code:'COMPLETO'},subscription};
+ const patches=[[{},true],[{status:'AUTHORIZED'},false],[{status:'PENDING'},false],[{source:'verified'},false],[{user_id:null},false],[{started_at:'2026-12-05T12:00:00Z'},false],[{started_at:'2026-12-03'},false],[{started_at:'invalid'},false],[{current_period_ends_at:'2027-01-01T00:00:00Z'},false],[{trial_ends_at:'2027-01-01T00:00:00Z'},false],[{mercadopago_preapproval_id:'fixture'},false],[{mercadopago_preapproval_id:undefined},false]];
+ for(const [patch,expected] of patches){
+  const p={...snapshot,subscription:{...subscription,...patch}};
+  assert.equal(hasInsignePlannerAccess(p,now),expected);
+  assert.equal(apdScheduleAllowedAuditV1(p,'fixture-user',true,now),expected);
+ }
+ assert.equal(hasInsignePlannerAccess({...snapshot,access_active:false},now),false);
+ assert.equal(apdScheduleAllowedAuditV1(snapshot,'other',true,now),false);
+ assert.equal(apdScheduleAllowedAuditV1(snapshot,'fixture-user',false,now),false);
+ assert.equal(hasInsignePlannerAccess({...snapshot,plan:{code:'FREE'}},now),false);
+ assert.equal(apdScheduleAllowedAuditV1({...snapshot,plan:{code:'FREE'}},'fixture-user',true,now),false);
+ const trial={...snapshot,plan:{code:'TRIAL_14D'},subscription:{...subscription,plan_code:'TRIAL_14D'}};
+ assert.equal(hasInsignePlannerAccess(trial,now),false);
+ assert.equal(apdScheduleAllowedAuditV1(trial,'fixture-user',true,now),false);
+});
