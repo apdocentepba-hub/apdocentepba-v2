@@ -1,20 +1,13 @@
-name: APD authorized apex migration with guarded rollback
+name: APD post-migration independent delivery and package validation
 on:
   push:
     branches: ['audit/pages-access-20261205']
-    paths:
-      - '.github/workflows/apd-pages-access-check.yml'
-      - 'cutover_apex.py'
 permissions:
   contents: read
-concurrency:
-  group: apd-authorized-dns-cutover
-  cancel-in-progress: false
 jobs:
-  apex:
-    if: "${{ github.event.head_commit.message == 'release: migrate only apex with verified WWW and rollback' }}"
+  validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -22,15 +15,17 @@ jobs:
           path: audit
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: main
+          ref: 97ca357b6a810f93b06e4079e4edce5b2dd494bb
           persist-credentials: false
           path: source
-      - name: Require audited main snapshot
-        run: test "$(git -C source rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
-      - name: Check Python syntax before any writes
-        run: python3 -m py_compile audit/cutover_apex.py
-      - name: Migrate apex only and verify or restore original routing
+      - name: Rebuild audited package and scan for forbidden files
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
+          python3 audit/validate_frontend.py source "$RUNNER_TEMP/apd-public"
+          python3 audit/scan_frontend.py "$RUNNER_TEMP/apd-public"
+      - name: Validate both live domains and all static files (read only)
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: python3 -u audit/cutover_apex.py
+        run: python3 -u audit/audit_live.py "$RUNNER_TEMP/apd-public"
