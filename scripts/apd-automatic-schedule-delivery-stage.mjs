@@ -16,9 +16,10 @@ export function stageAutomaticScheduleDelivery(source){
  assert.ok(p>=0,'Policy drift');
  const pure=[parser.slice(a,b),parser.slice(c,d),schedule.slice(e,f),policy.slice(p)].join('\n').replace(/^export /gm,'');
  const helper='const apdFilterAutomaticScheduleV1=(()=>{\n'+pure+'\n'+
-  'return async function(env,userId,items){\n'+
+  'return async function(env,userId,items,channel){\n'+
   ' if(!userId||!Array.isArray(items))throw Error("Invalid delivery inputs");\n'+
-  ' const prefs=await supabaseSelect(env,"user_schedule_alert_preferences?user_id=eq."+encodeURIComponent(userId)+"&select=enabled,revision&limit=2");\n'+
+  ' if(!["email","telegram","whatsapp","manual"].includes(channel))throw Error("Invalid delivery channel");\n'+
+  ' const prefs=channel==="manual"?[{enabled:true,revision:1}]:await supabaseSelect(env,"user_schedule_alert_preferences?user_id=eq."+encodeURIComponent(userId)+"&channel=eq."+channel+"&select=enabled,revision&limit=2");\n'+
   ' if(!Array.isArray(prefs)||prefs.length>1)throw Error("Unverified bell preference");\n'+
   ' const pref=prefs[0];if(!pref)return items;\n'+
   ' if(typeof pref.enabled!=="boolean"||!Number.isSafeInteger(pref.revision)||pref.revision<1)throw Error("Unverified bell preference");\n'+
@@ -37,17 +38,17 @@ export function stageAutomaticScheduleDelivery(source){
   const patched=block.replace(old,()=>next);source=source.slice(0,start)+patched+source.slice(end);edits.push({name,block,patched});
  };
  const original=source;
- within('runEmailAlertsSweep','const storedAlerts = await loadStoredEmailAlerts(env, userId, 80);','const storedAlerts = await apdFilterAutomaticScheduleV1(env,userId,await loadStoredEmailAlerts(env, userId, 80)).catch(()=>[]);');
- within('sendPendingEmailDigests','const nuevas = rows.filter(','const scheduleRows=await apdFilterAutomaticScheduleV1(env,user.id,rows).catch(()=>[]);\n    const nuevas = scheduleRows.filter(');
- within('runWhatsAppAlertsSweep','const alertsToSend = items.slice(0, WHATSAPP_ALERTS_PER_USER_MAX);','const scheduleItems=await apdFilterAutomaticScheduleV1(env,userId,items).catch(()=>[]);\n      if(!scheduleItems.length){skippedCount++;continue;}\n      const alertsToSend = scheduleItems.slice(0, WHATSAPP_ALERTS_PER_USER_MAX);');
- within('sendInitialAlertsDigestIfNeeded','const MAX_VISIBLE = 5;','const scheduleItems=await apdFilterAutomaticScheduleV1(env,user.id,items).catch(()=>[]);\n  if(!scheduleItems.length)return {ok:true,skipped:true,reason:"schedule_no_verified_alerts"};\n  const MAX_VISIBLE = 5;');
+ within('runEmailAlertsSweep','const storedAlerts = await loadStoredEmailAlerts(env, userId, 80);','const storedAlerts = await apdFilterAutomaticScheduleV1(env,userId,await loadStoredEmailAlerts(env, userId, 80),"email").catch(()=>[]);');
+ within('sendPendingEmailDigests','const nuevas = rows.filter(','const scheduleRows=await apdFilterAutomaticScheduleV1(env,user.id,rows,"email").catch(()=>[]);\n    const nuevas = scheduleRows.filter(');
+ within('runWhatsAppAlertsSweep','const alertsToSend = items.slice(0, WHATSAPP_ALERTS_PER_USER_MAX);','const scheduleItems=await apdFilterAutomaticScheduleV1(env,userId,items,"whatsapp").catch(()=>[]);\n      if(!scheduleItems.length){skippedCount++;continue;}\n      const alertsToSend = scheduleItems.slice(0, WHATSAPP_ALERTS_PER_USER_MAX);');
+ within('sendInitialAlertsDigestIfNeeded','const MAX_VISIBLE = 5;','const scheduleItems=await apdFilterAutomaticScheduleV1(env,user.id,items,"email").catch(()=>[]);\n  if(!scheduleItems.length)return {ok:true,skipped:true,reason:"schedule_no_verified_alerts"};\n  const MAX_VISIBLE = 5;');
  // Keep counts, rendering and selection consistent, not just the displayed rows.
  const digestStart=source.indexOf('async function sendInitialAlertsDigestIfNeeded('),digestEnd=source.indexOf('\n__name(sendInitialAlertsDigestIfNeeded,',digestStart);
  const digest=source.slice(digestStart,digestEnd),pivot=digest.indexOf('const MAX_VISIBLE = 5;');
  assert.ok(pivot>0&&digest.slice(pivot).includes('enrichAlertsForRichChannels(env, user, items, MAX_VISIBLE)'),'Initial digest render drift');
  const updated=digest.slice(0,pivot)+digest.slice(pivot).replace(/\bitems\b/g,'scheduleItems');
  assert.notEqual(updated,digest);source=source.slice(0,digestStart)+updated+source.slice(digestEnd);edits.push({name:'initialDigestCounts',block:digest,patched:updated});
- within('runEmailAlertsQueueSweep','const allItems = Array.isArray(alertData?.resultados) ? alertData.resultados : [];','const allItems = await apdFilterAutomaticScheduleV1(env,userId,Array.isArray(alertData?.resultados) ? alertData.resultados : []).catch(()=>[]);');
+ within('runEmailAlertsQueueSweep','const allItems = Array.isArray(alertData?.resultados) ? alertData.resultados : [];','const allItems = await apdFilterAutomaticScheduleV1(env,userId,Array.isArray(alertData?.resultados) ? alertData.resultados : [],"email").catch(()=>[]);');
  let reversed=source;for(const entry of [...edits].reverse())reversed=reversed.replace(entry.patched,()=>entry.block);
  assert.equal(reversed,original,'Unrelated changes');
  return {candidate:helper+source,changed:[...new Set(edits.map(x=>x.name==='initialDigestCounts'?'sendInitialAlertsDigestIfNeeded':x.name))],approvedForDeploy:false};
