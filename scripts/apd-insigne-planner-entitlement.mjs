@@ -26,6 +26,10 @@ export function hasInsignePlannerAccess(snapshot,now=Date.now()){
   if(!normalized(subscription.source))return false;
   const start=subscription.started_at;
   if(typeof start!=='string'||!Number.isFinite(Date.parse(start))||Date.parse(start)>now)return false;
+  if(subscription.source==='manual_complete_indefinite'){
+   return code==='COMPLETO'&&normalized(subscription.status)==='ACTIVE'&&!!subscription.user_id&&
+    subscription.current_period_ends_at===null&&subscription.trial_ends_at===null&&subscription.mercadopago_preapproval_id===null&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(start);
+  }
   const end=code==='TRIAL_14D'?subscription.trial_ends_at:subscription.current_period_ends_at;
   if(typeof end!=='string'||!Number.isFinite(Date.parse(end))||Date.parse(end)<=now)return false;
   return true;
