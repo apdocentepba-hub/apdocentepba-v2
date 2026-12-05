@@ -31,6 +31,23 @@ def get(host,path):
     except urllib.error.HTTPError as e:return e.code,None,{},b''
 # Permit only Cloudflare's injected analytics tag in HTML; never normalize executable application files.
 beacon=re.compile(rb'<script\b(?=[^>]*\bsrc=["\x27]https://static\.cloudflareinsights\.com/beacon\.min\.js(?:/[a-zA-Z0-9]+)?["\x27])(?=[^>]*\bdata-cf-beacon=)[^>]*></script>\r?\n(?=</body>)',re.I)
+# Reverse only the exact documented edge transformations, then require full source equality.
+email_anchor=re.compile(rb'<a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="([0-9a-fA-F]+)">\[email&#160;protected\]</a>')
+email_href=re.compile(rb'(?<=href=")/cdn-cgi/l/email-protection#([0-9a-fA-F]+)(?=")')
+email_script=re.compile(rb'<script data-cfasync="false" src="/cdn-cgi/scripts/[0-9a-fA-F]+/cloudflare-static/email-decode\.min\.js"></script>(?=</body>)')
+def decode_email(m):
+    data=bytes.fromhex(m.group(1).decode('ascii'))
+    if len(data)<2:raise ValueError('Invalid email encoding')
+    decoded=bytes(b^data[0] for b in data[1:])
+    if not re.fullmatch(rb'[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}(?:\?subject=[a-zA-Z0-9%._+\-]+)?',decoded):
+        raise ValueError('Unexpected decoded email')
+    return decoded
+def reverse_edge(actual):
+    actual=beacon.sub(b'',actual)
+    actual=email_anchor.sub(decode_email,actual)
+    actual=email_href.sub(lambda m:b'mailto:'+decode_email(m),actual)
+    return email_script.sub(b'',actual)
+
 def compare(item):
     host,p=item; rel=p.relative_to(root).as_posix(); path='/' if rel=='index.html' else '/'+urllib.parse.quote(rel)
     expected=p.read_bytes()
@@ -40,6 +57,7 @@ def compare(item):
             if status!=200 or final!=host:raise ValueError('status or host')
             if actual==expected:return host,rel,'exact'
             if p.suffix=='.html' and beacon.sub(b'',actual)==expected:return host,rel,'beacon-only'
+            if p.suffix=='.html' and reverse_edge(actual)==expected:return host,rel,'edge-email-and-beacon'
             if rel=='robots.txt' and expected in actual:return host,rel,'managed-robots'
         except Exception:pass
         time.sleep(1)
@@ -48,7 +66,7 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:results=list(
 bad=0
 for host in hosts:
     rows=[(p,s) for h,p,s in results if h==host]
-    for status in ['exact','beacon-only','managed-robots','mismatch']:
+    for status in ['exact','beacon-only','edge-email-and-beacon','managed-robots','mismatch']:
         print(host+' '+status+': '+str(sum(s==status for p,s in rows)))
     for p,s in rows:
         if s=='mismatch':print('DELIVERY REVIEW: '+host+' '+p);bad+=1
