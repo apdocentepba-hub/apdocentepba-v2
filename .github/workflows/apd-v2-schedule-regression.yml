@@ -1,0 +1,22 @@
+name: APD schedule regression QA
+on:
+  push:
+    branches: ['lab/chatgpt-v2-reconciliation-20261204']
+    paths: ['.github/workflows/apd-v2-schedule-regression.yml','scripts/apd-alert-schedule-consistency-stage.mjs','scripts/test-apd-alert-schedule-consistency.mjs','scripts/apd-schedule-entitlement-audit-stage.mjs','scripts/apd-insigne-planner-entitlement.mjs','scripts/test-apd-insigne-planner-entitlement.mjs','scripts/apd-notification-schedule-policy.mjs','scripts/test-apd-notification-schedule-policy.mjs']
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.repository == 'apdocentepba-hub/apdocentepba-v2' && github.ref == 'refs/heads/lab/chatgpt-v2-reconciliation-20261204'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/test-apd-alert-schedule-consistency.mjs scripts/test-apd-insigne-planner-entitlement.mjs scripts/test-apd-schedule-entitlement-audit.mjs scripts/test-apd-mi-jornada-comparador.mjs scripts/test-apd-alert-schedule-controls.mjs
+      - run: |
+          if [ -f scripts/test-apd-notification-schedule-policy.mjs ]; then node --test scripts/test-apd-notification-schedule-policy.mjs; fi
