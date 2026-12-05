@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/compose-reconciled-v2.mjs --snapshot-only
-      - name: Check availability of signing secret without exposing its value
+      - name: Recheck signing secret after owner configuration (presence only)
         env:
           WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
