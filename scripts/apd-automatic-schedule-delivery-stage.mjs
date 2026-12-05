@@ -40,7 +40,13 @@ export function stageAutomaticScheduleDelivery(source){
  within('runEmailAlertsSweep','const storedAlerts = await loadStoredEmailAlerts(env, userId, 80);','const storedAlerts = await apdFilterAutomaticScheduleV1(env,userId,await loadStoredEmailAlerts(env, userId, 80)).catch(()=>[]);');
  within('sendPendingEmailDigests','const nuevas = rows.filter(','const scheduleRows=await apdFilterAutomaticScheduleV1(env,user.id,rows).catch(()=>[]);\n    const nuevas = scheduleRows.filter(');
  within('runWhatsAppAlertsSweep','const alertsToSend = items.slice(0, WHATSAPP_ALERTS_PER_USER_MAX);','const scheduleItems=await apdFilterAutomaticScheduleV1(env,userId,items).catch(()=>[]);\n      if(!scheduleItems.length){skippedCount++;continue;}\n      const alertsToSend = scheduleItems.slice(0, WHATSAPP_ALERTS_PER_USER_MAX);');
- within('sendInitialAlertsDigestIfNeeded','const items = Array.isArray(alertData?.resultados) ? alertData.resultados : Array.isArray(alertData?.alertas) ? alertData.alertas : [];','const items = await apdFilterAutomaticScheduleV1(env,user.id,Array.isArray(alertData?.resultados) ? alertData.resultados : Array.isArray(alertData?.alertas) ? alertData.alertas : []).catch(()=>[]);');
+ within('sendInitialAlertsDigestIfNeeded','const MAX_VISIBLE = 5;','const scheduleItems=await apdFilterAutomaticScheduleV1(env,user.id,items).catch(()=>[]);\n  if(!scheduleItems.length)return {ok:true,skipped:true,reason:"schedule_no_verified_alerts"};\n  const MAX_VISIBLE = 5;');
+ // Keep counts, rendering and selection consistent, not just the displayed rows.
+ const digestStart=source.indexOf('async function sendInitialAlertsDigestIfNeeded('),digestEnd=source.indexOf('\n__name(sendInitialAlertsDigestIfNeeded,',digestStart);
+ const digest=source.slice(digestStart,digestEnd),pivot=digest.indexOf('const MAX_VISIBLE = 5;');
+ assert.ok(pivot>0&&digest.slice(pivot).includes('enrichAlertsForRichChannels(env, user, items, MAX_VISIBLE)'),'Initial digest render drift');
+ const updated=digest.slice(0,pivot)+digest.slice(pivot).replace(/\bitems\b/g,'scheduleItems');
+ assert.notEqual(updated,digest);source=source.slice(0,digestStart)+updated+source.slice(digestEnd);edits.push({name:'initialDigestCounts',block:digest,patched:updated});
  within('runEmailAlertsQueueSweep','const allItems = Array.isArray(alertData?.resultados) ? alertData.resultados : [];','const allItems = await apdFilterAutomaticScheduleV1(env,userId,Array.isArray(alertData?.resultados) ? alertData.resultados : []).catch(()=>[]);');
  let reversed=source;for(const entry of [...edits].reverse())reversed=reversed.replace(entry.patched,()=>entry.block);
  assert.equal(reversed,original,'Unrelated changes');
