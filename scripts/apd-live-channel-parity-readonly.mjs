@@ -9,6 +9,7 @@ import {stageAutomaticScheduleDelivery} from './apd-automatic-schedule-delivery-
 import {stageBotAlertChoice} from './apd-bot-alert-choice-stage.mjs';
 import {stageTelegramAutomaticDelivery} from './apd-telegram-auto-delivery-stage.mjs';
 import {stageLiveSecureChannelLink} from './apd-live-secure-channel-link-stage.mjs';
+import {verifyLiveSecureChannelBoundary} from './apd-live-secure-channel-boundary-test.mjs';
 import {verifyTrialCandidateSyntax} from './apd-commercial-stage-trial.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(process.env.GITHUB_REPOSITORY,'apdocentepba-hub/apdocentepba-v2');
@@ -138,7 +139,8 @@ async function main(){
   try{next=stageLiveSecureChannelLink(base);}catch(e){console.log('APD_SECURE_LINK_STAGE_BLOCK '+JSON.stringify({mode,anchor:String(e?.message||'').match(/^(?:Unknown function [A-Za-z0-9_]+|Unexpected anchor|Worker export drift|Legacy link builder drift|Already staged|Unrelated changes)/)?.[0]||'other',line:String(e?.stack||'').match(/(?:apd-telegram-verified-authority-stage|apd-live-secure-channel-link-stage)\.mjs:\d+:\d+/)?.[0]||'unknown'}));throw e;}
   verifyTrialCandidateSyntax(next.candidate);
   assert.equal(verifyLiveChannelGates(next.candidate,{strict:mode==='strict'}),76);
-  secure.push({mode,sha256:sha(next.candidate),syntax:'PASS',verifiedAuthority:true,approvedForDeploy:false});
+  let boundary;try{boundary=await verifyLiveSecureChannelBoundary(next.candidate);}catch(e){console.log('APD_SECURE_BOUNDARY_BLOCK '+JSON.stringify({mode,kind:e?.name==='AssertionError'?'assertion':'runtime',line:String(e?.stack||'').match(/apd-live-secure-channel-boundary-test\.mjs:\d+:\d+/)?.[0]||'unknown'}));throw Error('Secure boundary check failed');}
+  secure.push({mode,sha256:sha(next.candidate),syntax:'PASS',verifiedAuthority:true,boundary,approvedForDeploy:false});
  }
  console.log('APD_LIVE_SECURE_LINK '+JSON.stringify(secure));
  assert.equal(await current(),version,'Concurrent deployment');
