@@ -1,0 +1,6 @@
+{
+  "intent": "UPLOAD_WITH_ZERO_TRAFFIC",
+  "baseVersion": "8dd0369a-b6bc-4924-952c-d82ceeb05af1",
+  "candidateSha256": "89b833d54413ce19e10e9081a084c7332f6c555b4d8840872e3a6a9e0675c433",
+  "tag": "apd-wa-core-89b833d54413"
+}
