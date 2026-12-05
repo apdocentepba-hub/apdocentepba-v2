@@ -1,4 +1,4 @@
-name: APD private-compatible release and cutover rehearsal
+name: APD classify production and candidate differences
 on:
   push:
     branches: ['audit/pages-access-20261205']
@@ -28,4 +28,4 @@ jobs:
           test "$(git -C source rev-parse HEAD)" = 97ca357b6a810f93b06e4079e4edce5b2dd494bb
           python3 audit/validate_frontend.py source "$RUNNER_TEMP/apd-public"
           python3 audit/scan_frontend.py "$RUNNER_TEMP/apd-public"
-          python3 audit/cutover_readiness.py "$RUNNER_TEMP/apd-public"
+          python3 audit/classify_diff.py "$RUNNER_TEMP/apd-public"
