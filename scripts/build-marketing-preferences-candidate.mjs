@@ -10,6 +10,24 @@ const expected=manifest.modules?.find(m=>m.name==='worker_hotfix.js')?.sha256;
 assert.ok(expected,'Missing captured worker SHA-256');
 assert.equal(crypto.createHash('sha256').update(base).digest('hex'),expected,
   'Canonical Worker is not equal to captured production');
+// Reconcile the known historical snapshot that already contains this endpoint.
+// Never accept a partially applied or unknown snapshot as an existing candidate.
+if (base.includes("async function handleMarketingPreferencesSecureV1(request, env) {")) {
+  assert.equal(expected, '335a62e1ab6127cf50b38000845766c7d7d5e2c314e2e002e996e41ace146a9c', 'Existing endpoint on unreviewed snapshot');
+  for (const anchor of [
+  "async function handleMarketingPreferencesSecureV1(request, env) {",
+  "return await handleMarketingPreferencesSecureV1(request, env);",
+  "if (path === API_URL_PREFIX3 + \"/account/marketing-preferences\") {",
+  "const where = \"user_marketing_preferences?user_id=eq.\" + encodeURIComponent(authUser.id)",
+  "confirmation_email_sent: false"
+]) {
+    assert.equal(base.split(anchor).length, 2, 'Existing endpoint contract missing or ambiguous: ' + anchor);
+  }
+  const output = "tmp/apd-marketing-consent-candidate/worker_hotfix.mjs";
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  fs.writeFileSync(output, base, 'utf8');
+  console.log('Created isolated candidate from reviewed existing endpoint; canonical bytes preserved.');
+} else {
 assert.ok(!base.includes('handleMarketingPreferencesSecureV1'),'Endpoint already in captured Worker');
 const marker='__name(handleAccountPreferencesSecureV1, "handleAccountPreferencesSecureV1");';
 const route='    if (path === API_URL_PREFIX3 + "/account/preferences") {\n      return await handleAccountPreferencesSecureV1(request, env);\n    }\n';
@@ -22,3 +40,5 @@ const output='tmp/apd-marketing-consent-candidate/worker_hotfix.mjs';
 fs.mkdirSync(path.dirname(output),{recursive:true});
 fs.writeFileSync(output,inserted,'utf8');
 console.log('Generated isolated marketing Worker candidate; no production changes or sends.');
+
+}
