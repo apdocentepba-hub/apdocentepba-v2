@@ -414,18 +414,62 @@ export function createWeeklyScheduleForm({onChanged,accountClient=null,accountRe
  const sessionCurrent=accountClient?.captureSession?.()||(()=>!accountClient);
  const isCurrent=()=>generation===privacyGeneration&&details.isConnected&&sessionCurrent();
  const readDraft=()=>fields.filter(check=>check.checked).map(check=>check.value);
+ const exact=accountClient?.exactClocks===true;
+ const clockHost=element('section','apd-module-section');
+ let clockBusy=false,clockFields=[],clockSave=null,clockStatus=null;
+ const savedGridMatches=()=>JSON.stringify([...readDraft()].sort())===JSON.stringify(accountClient?.peek()?.modules||[]);
+ function renderExactClocks(message=''){
+  if(!exact)return;
+  clockHost.replaceChildren();
+  clockHost.appendChild(element('h3','apd-module-title','Horarios reales de los módulos'));
+  clockHost.appendChild(element('p','apd-comparator-hint','Confirmá el inicio y fin de cada módulo ocupado. Dejá ambos campos vacíos si no conocés las horas. Los avisos no supondrán horarios.'));
+  clockStatus=element('p','','');clockStatus.setAttribute('role','status');
+  const record=accountClient.peekClocks();
+  clockFields=[];clockSave=null;
+  if(!record||!savedGridMatches()||record.revision!==accountClient.peek()?.revision||!record.modules.length){
+   clockStatus.textContent=message||'Guardá primero la grilla de módulos y recuperá los horarios.';
+   clockHost.appendChild(clockStatus);return;
+  }
+  const values=new Map(record.clocks.map(c=>[c.module,c]));
+  for(const module of record.modules){
+   const row=element('fieldset','apd-work-shift');
+   row.appendChild(element('legend','',WEEKDAYS[Number(module[3])-1].name+' · '+(module[0]==='M'?'Mañana':'Tarde')+' · '+(module[1]==='0'?'Prehora':module[1])));
+   const start=input('time',values.get(module)?.start||''),end=input('time',values.get(module)?.end||'');
+   row.append(line('Desde',start),line('Hasta',end));
+   clockFields.push({module,start,end});clockHost.appendChild(row);
+  }
+  clockSave=element('button','btn btn-secondary','Confirmar horas reales');clockSave.type='button';
+  clockSave.addEventListener('click',async()=>{
+   if(!isCurrent()||busy||clockBusy||!savedGridMatches())return;
+   const draft=clockFields.filter(r=>r.start.value||r.end.value).map(r=>({module:r.module,start:r.start.value,end:r.end.value}));
+   clockBusy=true;clockStatus.textContent='Guardando horas…';setBusy(true);
+   try{await accountClient.persistClocks(draft);if(isCurrent()){renderExactClocks('Horas confirmadas en tu cuenta.');onChanged?.();}}
+   catch(error){if(isCurrent()){clockStatus.textContent=String(error.message||'No se pudo confirmar las horas');}}
+   finally{clockBusy=false;if(isCurrent())setBusy(false);}
+  });
+  clockHost.append(clockSave,clockStatus);clockStatus.textContent=message;
+ }
+ async function recoverExactClocks(){
+  if(!exact)return;
+  try{await accountClient.reloadClocks();if(isCurrent())renderExactClocks();}
+  catch(error){if(isCurrent())renderExactClocks(String(error.message||'Horas no confirmadas'));}
+ }
+ if(exact){form.appendChild(clockHost);for(const check of fields)check.addEventListener('change',()=>renderExactClocks());renderExactClocks();}
  const applySelection=modules=>{for(const check of fields)check.checked=modules.includes(check.value);};
  let busy=false,initialLoad=true;
  const setBusy=value=>{
   for(const check of fields)check.disabled=value;
   save.disabled=value||!!accountClient&&(initialLoad||!accountClient.peek());
+  for(const row of clockFields){row.start.disabled=value;row.end.disabled=value;}
+  if(clockSave)clockSave.disabled=value||!accountClient?.peekClocks()||!savedGridMatches();
+  if(reload&&clockBusy)reload.disabled=value;
  };
  let reload;
  if(accountClient){
   reload=element('button','btn btn-secondary','Recuperar horarios de la cuenta');reload.type='button';
   form.insertBefore(reload,save);
   async function load(){
-   if(busy||!isCurrent())return;
+   if(busy||clockBusy||!isCurrent())return;
    busy=true;reload.disabled=true;setBusy(true);status.textContent='Recuperando horarios…';
    try{
     const draft=readDraft();
@@ -440,6 +484,7 @@ export function createWeeklyScheduleForm({onChanged,accountClient=null,accountRe
      status.textContent='Todavía no hay horarios guardados en tu cuenta. Guardá tu selección para sincronizarla.';
     }
     initialLoad=false;
+    await recoverExactClocks();
    }catch(error){if(isCurrent())status.textContent=String(error.message||'No se pudo recuperar la cuenta');}
    finally{if(isCurrent()){busy=false;reload.disabled=false;setBusy(false);}}
   }
@@ -459,7 +504,8 @@ export function createWeeklyScheduleForm({onChanged,accountClient=null,accountRe
    catch(error){status.textContent=error.message;return;}
    status.textContent='Horarios guardados.';onChanged?.();return;
   }
-  if(!isCurrent()||initialLoad||!accountClient.peek())return;
+  if(!isCurrent()||initialLoad||!accountClient.peek()||clockBusy)return;
+  if(exact&&savedGridMatches()){status.textContent='La grilla no cambió. Confirmá las horas reales debajo.';return;}
   busy=true;reload.disabled=true;setBusy(true);status.textContent='Guardando en tu cuenta…';
   try{
    const confirmed=await accountClient.persist(modules);
@@ -467,7 +513,7 @@ export function createWeeklyScheduleForm({onChanged,accountClient=null,accountRe
    applySelection(confirmed.modules);
    try{savePrivatePlanner({...loadPrivatePlanner(),moduleSchedule:confirmed.modules});}
    catch{status.textContent='Guardado en tu cuenta. No se pudo actualizar esta pestaña; recuperá los horarios para reintentar.';return;}
-   status.textContent='Horarios guardados en tu cuenta.';onChanged?.();
+   status.textContent='Horarios guardados en tu cuenta.';await recoverExactClocks();if(isCurrent())onChanged?.();
   }catch(error){if(isCurrent())status.textContent=String(error.message||'No se pudo confirmar el guardado')+' Tu selección sigue en la grilla.';}
   finally{if(isCurrent()){busy=false;reload.disabled=false;setBusy(false);}}
  });
