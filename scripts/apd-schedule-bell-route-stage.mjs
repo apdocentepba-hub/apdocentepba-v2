@@ -11,15 +11,18 @@ export function stageScheduleBellRoute(source){
  assert.ok(!source.includes('function scheduleBellRequest('),'Already staged');
  const handler=`
 async function handleScheduleBellSecureV1(request,env){
+ const channel=new URL(request.url).searchParams.get("channel");
+ if(!["email","telegram","whatsapp"].includes(channel))return accountScheduleCors(request,json2({ok:false,message:"Canal inválido"},400));
  const result=await scheduleBellRequest(request,{
   authenticate:req=>getSessionUserByBearer(env,req),
   read:async id=>{
-   const rows=await supabaseSelect(env,"user_schedule_alert_preferences?user_id=eq."+encodeURIComponent(id)+"&select=enabled,revision&limit=2");
+   const rows=await supabaseSelect(env,"user_schedule_alert_preferences?user_id=eq."+encodeURIComponent(id)+"&channel=eq."+channel+"&select=enabled,revision&limit=2");
    if(!Array.isArray(rows)||rows.length>1)throw Error("Invalid bell rows");
    return rows[0]||null;
   },
   canEnable:async id=>{
    const resolved=await resolverPlanUsuario(env,id);
+   if(channel==="whatsapp"&&!["COMPLETO","TRIAL_14D"].includes(String(resolved?.subscription?.plan_code||"").toUpperCase()))return false;
    if(!apdScheduleAllowedAuditV1(resolved,id,isPlanActivo(resolved),Date.now()))return false;
    const rows=await supabaseSelect(env,"user_module_schedule?user_id=eq."+encodeURIComponent(id)+"&select=modules,revision&limit=2");
    if(!Array.isArray(rows)||rows.length!==1)return false;
@@ -31,9 +34,9 @@ async function handleScheduleBellSecureV1(request,env){
    const url=new URL("/rest/v1/user_schedule_alert_preferences",base);
    url.searchParams.set("select","enabled,revision");
    const insert=next.revision===0;
-   if(!insert){url.searchParams.set("user_id","eq."+id);url.searchParams.set("revision","eq."+next.revision);}
+   if(!insert){url.searchParams.set("channel","eq."+channel);url.searchParams.set("user_id","eq."+id);url.searchParams.set("revision","eq."+next.revision);}
    const key=env.SUPABASE_SERVICE_ROLE_KEY;
-   const res=await fetch(url,{method:insert?"POST":"PATCH",redirect:"error",signal:AbortSignal.timeout(10000),headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({enabled:next.enabled,revision:next.revision+1,updated_at:new Date().toISOString(),...(insert?{user_id:id}:{})})});
+   const res=await fetch(url,{method:insert?"POST":"PATCH",redirect:"error",signal:AbortSignal.timeout(10000),headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({enabled:next.enabled,revision:next.revision+1,updated_at:new Date().toISOString(),...(insert?{user_id:id,channel}:{})})});
    if(insert&&res.status===409)return null;
    if(!res.ok)throw Error("Storage error");
    const rows=await res.json();if(!Array.isArray(rows)||rows.length>1)throw Error("Invalid write response");
