@@ -154,6 +154,19 @@ async function main(){
   clockResults.push({mode,sha256:sha(next.candidate),syntax:'PASS',boundary,approvedForDeploy:false});
  }
  console.log('APD_LIVE_EXACT_CLOCKS '+JSON.stringify(clockResults));
+ // Release readiness: never disclose binding values, including legacy plaintext secrets.
+ const required=['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','EMAIL_SWEEP_STATE','BREVO_API_KEY','TELEGRAM_BOT_TOKEN','TELEGRAM_BOT_USERNAME','TELEGRAM_WEBHOOK_SECRET','WHATSAPP_APP_SECRET','WHATSAPP_ACCESS_TOKEN','WHATSAPP_VERIFY_TOKEN','WHATSAPP_PHONE_NUMBER_ID'];
+ assert.ok(Array.isArray(data.bindings)&&new Set(data.bindings.map(x=>x.name)).size===data.bindings.length,'Binding inventory invalid');
+ const bindings=new Map(data.bindings.map(x=>[x.name,x]));
+ const readiness=required.map(name=>{const b=bindings.get(name);return {name,present:!!b,type:b?.type||null,configured:b?.type==='plain_text'?typeof b.text==='string'&&b.text.trim().length>0:!!b};});
+ const expectedCrons=['0 01 * * *','0 17 * * *','0 21 * * *','1-59/2 * * *'];
+ const actualCrons=crons.map(c=>typeof c==='string'?c:c.cron).sort();
+ assert.deepEqual(actualCrons,expectedCrons.sort(),'Cron inventory changed');
+ const config=readFileSync('wrangler.toml','utf8');
+ assert.ok(config.includes('PRODUCTION_SOURCE_GUARD_V1')&&config.includes('keep_vars = true')&&config.includes('main = "worker-live/worker_hotfix.js"')&&!/\n\s*\[vars\]/.test(config),'Unsafe staging config');
+ const stageConfig=config.replace('main = "worker-live/worker_hotfix.js"','main = "worker-stage.mjs"');
+ const configHash=sha(stageConfig);
+ console.log('APD_RELEASE_READINESS '+JSON.stringify({activeVersion:version,candidates:clockResults.map(({mode,sha256})=>({mode,sha256})),configHash,bindings:readiness,crons:actualCrons,missing:readiness.filter(b=>!b.configured).map(b=>b.name),telegramAutoFlag:bindings.has('APD_TELEGRAM_AUTO_ENABLED'),trafficChanges:0,stageUploaded:false,approvedForDeploy:false}));
  assert.equal(await current(),version,'Concurrent deployment');
  console.log('APD_LIVE_PARITY '+JSON.stringify({version,bytes:bytes.length,sha256:sha(bytes),candidateSha256:sha(candidate),bindingCount:data.bindings?.length,cronCount:crons.length,features,funcs,sourceExport:false,writes:0}));
 }
