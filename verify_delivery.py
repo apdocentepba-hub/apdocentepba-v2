@@ -19,7 +19,7 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool: results=list(
 failed=[p for p,ok in results if not ok]
 print('Static HTTPS byte-parity:',len(results)-len(failed),'/',len(results))
 for p in failed: print('DELIVERY REVIEW:',p)
-req=urllib.request.Request(host+'/')
+req=urllib.request.Request(host+'/',headers={'User-Agent':'APD-static-delivery-audit','Accept-Encoding':'identity'})
 with urllib.request.urlopen(req,timeout=15) as resp:
     assert 'noindex' in resp.headers.get('X-Robots-Tag','')
     assert "connect-src 'self'" in resp.headers.get('Content-Security-Policy','')

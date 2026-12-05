@@ -1,4 +1,4 @@
-name: APD static laboratory deployment with publication gate
+name: APD laboratory independent static verification
 on:
   push:
     branches: ['audit/pages-access-20261205']
@@ -29,43 +29,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 "$RUNNER_TEMP/apd-audit/scan_frontend.py" "$RUNNER_TEMP/apd-public"
-      - name: Configure isolated lab headers and install pinned deployment tool
+      - name: Independently verify existing deployment without credentials or modifications
         shell: bash
         run: |
           set -euo pipefail
-          test ! -e "$RUNNER_TEMP/apd-public/_headers"
-          printf '%s\n' '/*' '  X-Robots-Tag: noindex, nofollow, noarchive' "  Content-Security-Policy: connect-src 'self'; form-action 'none'; frame-ancestors 'none'" '  X-Content-Type-Options: nosniff' > "$RUNNER_TEMP/apd-public/_headers"
-          mkdir -p "$RUNNER_TEMP/apd-cli"
-          npm install --prefix "$RUNNER_TEMP/apd-cli" --no-audit --no-fund --ignore-scripts wrangler@4.20.3
-      - name: Verify exact existing lab project has no custom domains or Git source
-        env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
-          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import os,urllib.request,json,re
-          account=os.environ['CF_ACCOUNT'].strip(); token=os.environ['CF_TOKEN'].strip()
-          assert token and re.fullmatch(r'[a-fA-F0-9]{32}',account)
-          project='apd-static-lab-20261205'
-          req=urllib.request.Request('https://api.cloudflare.com/client/v4/accounts/'+account+'/pages/projects/'+project,headers={'Authorization':'Bearer '+token})
-          with urllib.request.urlopen(req,timeout=20) as r: p=json.load(r)
-          d=p['result']; assert p['success'] and d['name']==project and d['production_branch']=='lab'
-          assert not d.get('source'), 'Unexpected Git integration'
-          assert all(x==project+'.pages.dev' for x in d.get('domains',[])), 'Unexpected custom domain'
-          print('Laboratory project isolation: PASS')
-          PY
-      - name: Publish gated static package to laboratory only
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: 'false'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/apd-cli/node_modules/.bin/wrangler" pages deploy "$RUNNER_TEMP/apd-public" --project-name=apd-static-lab-20261205 --branch=lab
-      - name: Verify public laboratory static delivery without accessing backend
-        shell: bash
-        run: |
           python3 "$RUNNER_TEMP/apd-audit/verify_delivery.py" "$RUNNER_TEMP/apd-public"
