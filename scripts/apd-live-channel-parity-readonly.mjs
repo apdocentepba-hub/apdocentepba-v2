@@ -35,10 +35,11 @@ async function main(){
  const schedules=await get(root+'scripts/'+worker+'/schedules');
  const crons=Array.isArray(schedules)?schedules:schedules?.schedules||schedules?.crons;
  assert.ok(Array.isArray(crons),'Schedule metadata unavailable');
- const prepared=prepareLiveChannelCandidate(live);
+ let prepared;
+ try{prepared=prepareLiveChannelCandidate(live);}catch(e){const m=String(e?.message||'');const match=m.match(/^(?:Function inventory |Function boundary |Anchor )([A-Za-z_][A-Za-z0-9_]{0,80})/);const known=['Live source changed','Unexpected existing gate','Unrelated changes','Route dispatch drift','Indefinite policy anchor drift','Already staged','Channel cutover anchor drift','Apply indefinite policy first','Verified entitlement required','WhatsApp copy must already be reconciled']; console.error('APD_CANDIDATE_DIAGNOSTIC '+JSON.stringify({name:e?.name==='AssertionError'?'AssertionError':'Error',anchor:match?match[0]:known.find(k=>m.startsWith(k))||'other',code:e?.code==='ERR_ASSERTION'?'ERR_ASSERTION':'unknown',location:String(e?.stack||'').match(/(?:apd-live-channel-cutover-candidate|apd-commercial-indefinite-stage|apd-channel-catalog-cutover-stage|apd-whatsapp-sweep-entitlement-stage)\.mjs:\d+:\d+/)?.[0]||'unknown'}));throw e;}
  const assertions=verifyLiveChannelGates(prepared.strictCandidate);
  console.log('APD_LIVE_CHANNEL_CANDIDATE '+JSON.stringify({...prepared.report,assertions,writes:0}));
  assert.equal(await current(),version,'Concurrent deployment');
  console.log('APD_LIVE_PARITY '+JSON.stringify({version,bytes:bytes.length,sha256:sha(bytes),candidateSha256:sha(candidate),bindingCount:data.bindings?.length,cronCount:crons.length,features,funcs,sourceExport:false,writes:0}));
 }
-main().catch(e=>{console.error('APD live parity blocked: '+(e?.message?.match(/^(Cloudflare HTTP \d{3}|Credential unavailable|Account selection failed|Unexpected traffic allocation|Unexpected module layout|Unexpected source size|Invalid UTF-8|Schedule metadata unavailable|Concurrent deployment|Cloudflare rejected read)$/)?.[0]||'unexpected failure (details suppressed)'));process.exitCode=1;});
+main().catch(e=>{console.error('APD live parity blocked: '+(e?.message?.match(/^(Cloudflare HTTP \d{3}|Credential unavailable|Account selection failed|Unexpected traffic allocation|Unexpected module layout|Unexpected source size|Invalid UTF-8|Schedule metadata unavailable|Concurrent deployment|Cloudflare rejected read)$/)?.[0]||'candidate check failed (details suppressed)'));process.exitCode=1;});
